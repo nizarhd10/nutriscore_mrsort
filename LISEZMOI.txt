@@ -1,5 +1,5 @@
 PROJET : Nutri-Score, MR-Sort et SuperNutri-Score
-M2 MIAGE - Université Paris Dauphine-PSL - Transparence des algorithmes pour la décision
+Université Paris Dauphine-PSL - Transparence des algorithmes pour la décision
 ==========================================================================================
 
 CONTENU DU DOSSIER

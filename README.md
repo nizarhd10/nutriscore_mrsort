@@ -2,7 +2,7 @@
 
 **Un modèle transparent pour noter les aliments**, testé sur 147 plats préparés réels issus d'Open Food Facts.
 
-> Projet de groupe – M2 MIAGE, Université Paris Dauphine-PSL
+> Projet de groupe – Université Paris Dauphine-PSL
 > Cours : *Transparence des algorithmes pour la décision*
 
 ---

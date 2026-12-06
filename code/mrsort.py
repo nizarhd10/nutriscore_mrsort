@@ -2,7 +2,7 @@
 mrsort.py - Modèle MR-Sort simple (sans veto) pour approcher le Nutri-Score
 ============================================================================
 
-Projet « Transparence des algorithmes pour la décision » - M2 MIAGE, Dauphine.
+Projet « Transparence des algorithmes pour la décision » - Université Paris Dauphine-PSL.
 
 Contenu :
   1. les critères (7 critères du sujet, ou les 3 critères énergie/sodium/fruits) ;
