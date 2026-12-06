@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutri-Score, MR-Sort et SuperNutri-Score</title>
+<!--
+  INTERFACE DU PROJET  (un seul fichier, aucune installation, aucune bibliothèque)
+  ---------------------------------------------------------------------------------
+  Ce fichier est CRÉÉ par code/construire_interface.py : il remplace le repère DONNEES
+  (dans la balise script plus bas) par les produits de la base et les paramètres des modèles. Ne modifiez pas le fichier
+  interface_nutriscore.html à la main : modifiez interface_modele.html puis relancez
+  construire_interface.py.
+
+  Organisation :
+    1. CSS        : les couleurs et la mise en page
+    2. HTML       : les 3 grandes zones (aliment, résultats, explications)
+    3. JavaScript : le calcul (même logique que les fichiers Python) puis l'affichage
+-->
+<style>
+  :root{
+    --encre:#11273A; --gris:#5F7285; --trait:#E1E7EC; --fond:#F4F7F9; --blanc:#FFFFFF;
+    --accent:#008D7E; --accent-clair:#E3F4F1; --rouge:#C4452E; --rouge-clair:#FDECE8;
+    --A:#038141; --B:#85BB2F; --C:#FECB02; --D:#EE8100; --E:#E63E11;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif;color:var(--encre);
+       background:radial-gradient(1200px 500px at 15% -10%,#DDF1EC 0,transparent 60%),
+                  radial-gradient(900px 500px at 100% 0,#E8EFFA 0,transparent 55%),var(--fond);
+       line-height:1.45}
+  .page{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;align-items:center;gap:16px;margin-bottom:26px}
+  .logo{display:flex;gap:4px;align-items:flex-end}
+  .logo span{width:16px;border-radius:5px}
+  h1{font-size:28px;margin:0;letter-spacing:-.4px}
+  header p{margin:2px 0 0;color:var(--gris);font-size:14px}
+  h2{font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent);margin:34px 0 12px}
+  .carte{background:var(--blanc);border:1px solid var(--trait);border-radius:18px;padding:22px;
+         box-shadow:0 6px 24px rgba(17,39,58,.06)}
+
+  /* ---- 1. aliment ---- */
+  .ligne-choix{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+  select,input[type=number]{font:inherit;color:var(--encre);border:1px solid var(--trait);border-radius:10px;
+        padding:9px 11px;background:#fff;outline:none;transition:border-color .15s, box-shadow .15s}
+  select:focus,input[type=number]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-clair)}
+  select{min-width:300px;flex:1}
+  .exemples{display:flex;gap:8px;align-items:center;color:var(--gris);font-size:13px}
+  .bouton-lettre{width:34px;height:34px;border:0;border-radius:10px;color:#fff;font-weight:700;font-size:15px;cursor:pointer;
+        transition:transform .12s}
+  .bouton-lettre:hover{transform:translateY(-2px)}
+  .champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+  .champ label{display:block;font-size:12px;color:var(--gris);margin-bottom:5px;font-weight:600}
+  .champ input{width:100%}
+  .champ small{display:block;color:var(--gris);font-size:11px;margin-top:3px}
+  .note{margin:14px 0 0;font-size:12.5px;color:var(--gris)}
+
+  /* ---- 2. résultats ---- */
+  .resultats{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+  .resultat{background:var(--blanc);border:1px solid var(--trait);border-radius:18px;padding:20px 20px 18px;
+            box-shadow:0 6px 24px rgba(17,39,58,.06);position:relative;overflow:hidden}
+  .resultat::before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--couleur,#ccc);transition:background .25s}
+  .resultat h3{margin:4px 0 2px;font-size:15px}
+  .resultat .sous{color:var(--gris);font-size:12.5px;margin:0 0 14px;min-height:34px}
+  .echelle{display:flex;gap:5px;align-items:center;justify-content:center;height:78px}
+  .echelle div{width:40px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+        color:#fff;font-weight:700;font-size:18px;opacity:.38;transition:all .25s ease}
+  .echelle div.actif{width:62px;height:72px;font-size:34px;opacity:1;box-shadow:0 8px 18px rgba(17,39,58,.25);
+        transform:translateY(-2px)}
+  .detail-carte{text-align:center;margin-top:10px;font-size:13px;color:var(--gris);min-height:20px}
+  .detail-carte b{color:var(--encre)}
+
+  /* ---- 3. explications ---- */
+  .onglets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .onglet{border:1px solid var(--trait);background:#fff;border-radius:999px;padding:9px 18px;font:inherit;
+          font-weight:600;color:var(--gris);cursor:pointer;transition:all .15s}
+  .onglet:hover{border-color:var(--accent);color:var(--accent)}
+  .onglet.actif{background:var(--encre);color:#fff;border-color:var(--encre)}
+  .panneau{display:none}.panneau.actif{display:block}
+  .intro{color:var(--gris);font-size:14px;margin:0 0 14px}
+  table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--gris);text-align:left;
+     padding:8px 10px;border-bottom:2px solid var(--trait);white-space:nowrap}
+  td{padding:8px 10px;border-bottom:1px solid var(--trait);vertical-align:middle}
+  td.num,th.num{text-align:right}
+  td input[type=number]{width:92px;padding:6px 8px;text-align:right}
+  .defilant{overflow-x:auto}
+  .oui{color:var(--A);font-weight:700}.non{color:var(--rouge);font-weight:700}
+  .case-oui{background:#E6F5EC}.case-non{background:var(--rouge-clair)}
+  .barre{height:9px;border-radius:9px;background:var(--trait);overflow:hidden;min-width:110px}
+  .barre i{display:block;height:100%;border-radius:9px;transition:width .25s}
+  .puces{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .puce{border-radius:12px;padding:10px 14px;background:var(--fond);font-size:13px}
+  .puce b{display:block;font-size:20px}
+  .verdict{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--accent-clair);font-size:14.5px}
+  .barre-outils{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 0}
+  .lambda{display:flex;align-items:center;gap:8px;font-weight:600}
+  .reinit{border:1px solid var(--trait);background:#fff;border-radius:10px;padding:8px 14px;font:inherit;
+          cursor:pointer;color:var(--encre)}
+  .reinit:hover{border-color:var(--accent);color:var(--accent)}
+  .somme{font-size:13px;font-weight:600}
+  .alerte{color:var(--rouge)}
+  details{margin-top:16px;border:1px solid var(--trait);border-radius:12px;padding:10px 14px}
+  summary{cursor:pointer;font-weight:600}
+  details p{margin:8px 0;font-size:13.5px;color:var(--gris)}
+  footer{margin-top:40px;color:var(--gris);font-size:12.5px;text-align:center}
+  @media (max-width:640px){h1{font-size:22px}.echelle div{width:34px}.echelle div.actif{width:54px}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="logo"><span style="height:18px;background:var(--A)"></span><span style="height:26px;background:var(--B)"></span>
+      <span style="height:34px;background:var(--C)"></span><span style="height:26px;background:var(--D)"></span>
+      <span style="height:18px;background:var(--E)"></span></div>
+    <div>
+      <h1>Nutri-Score, MR-Sort et SuperNutri-Score</h1>
+      <p>Projet « Transparence des algorithmes pour la décision » · M2 MIAGE · Université Paris Dauphine-PSL</p>
+    </div>
+  </header>
+
+  <!-- ===================== 1. L'ALIMENT ===================== -->
+  <h2>1 · Votre aliment (valeurs pour 100 g)</h2>
+  <div class="carte">
+    <div class="ligne-choix">
+      <select id="choix-produit" aria-label="Choisir un produit de la base"></select>
+      <div class="exemples">Exemples :
+        <button class="bouton-lettre" style="background:var(--A)" data-lettre="A">A</button>
+        <button class="bouton-lettre" style="background:var(--B)" data-lettre="B">B</button>
+        <button class="bouton-lettre" style="background:var(--C);color:#11273A" data-lettre="C">C</button>
+        <button class="bouton-lettre" style="background:var(--D)" data-lettre="D">D</button>
+        <button class="bouton-lettre" style="background:var(--E)" data-lettre="E">E</button>
+      </div>
+    </div>
+    <div class="champs" id="champs"></div>
+    <p class="note" id="note-sodium"></p>
+  </div>
+
+  <!-- ===================== 2. LES RÉSULTATS ===================== -->
+  <h2>2 · Ce que disent les quatre modèles</h2>
+  <div class="resultats" id="resultats"></div>
+
+  <!-- ===================== 3. LES EXPLICATIONS ===================== -->
+  <h2>3 · Comprendre le calcul (et changer les paramètres)</h2>
+  <div class="onglets" id="onglets"></div>
+  <div class="carte">
+    <div class="panneau" id="panneau-nutri"></div>
+    <div class="panneau" id="panneau-m7"></div>
+    <div class="panneau" id="panneau-m3"></div>
+    <div class="panneau" id="panneau-super"></div>
+  </div>
+
+  <footer>Base : <span id="nb-produits"></span> plats préparés d'Open Food Facts · Nutri-Score version mars 2025 ·
+    tout le calcul se fait dans votre navigateur.</footer>
+</div>
+
+<script>
+var DONNEES = {"produits": [{"nom": "Boulgour de pois chiches (220 g)", "marque": "Jardin Bio étic", "label": "A", "energie": 644.0, "gras": 0.7, "sucres": 3.5, "sel": 0.69, "proteines": 8.7, "fibres": 6.1, "fruits": 83.088}, {"nom": "2 fondants de poulet farcis aux légumes cuisinés", "marque": "Toupargel", "label": "A", "energie": 577.0, "gras": 2.0, "sucres": 1.4, "sel": 0.57, "proteines": 12.0, "fibres": 0.8, "fruits": 100.0}, {"nom": "8 palets de légumes", "marque": "Marque Repère", "label": "A", "energie": 385.0, "gras": 0.5, "sucres": 3.1, "sel": 0.9, "proteines": 4.9, "fibres": 3.2, "fruits": 91.8}, {"nom": "Cari de lentilles et pois chiches", "marque": "D'aucy", "label": "A", "energie": 423.0, "gras": 0.3, "sucres": 1.8, "sel": 0.82, "proteines": 5.5, "fibres": 3.7, "fruits": 97.127}, {"nom": "Dahl pois chiches et lentilles corail (400 g)", "marque": "D'aucy", "label": "A", "energie": 451.0, "gras": 0.4, "sucres": 2.8, "sel": 0.81, "proteines": 4.9, "fibres": 3.2, "fruits": 97.0}, {"nom": "8 palets de légumes courgettes, petits pois, carotte", "marque": "Picard", "label": "A", "energie": 351.6, "gras": 0.6, "sucres": 2.6, "sel": 0.39, "proteines": 4.9, "fibres": 3.6, "fruits": 47.45}, {"nom": "Butternut grillée et oignons rouges cuisinés", "marque": "Picard", "label": "A", "energie": 247.0, "gras": 0.3, "sucres": 6.2, "sel": 0.46, "proteines": 1.9, "fibres": 2.3, "fruits": 90.43}, {"nom": "Chili végétal", "marque": "Jardin Bio étic", "label": "A", "energie": 449.0, "gras": 0.5, "sucres": 2.4, "sel": 0.74, "proteines": 9.3, "fibres": 4.3, "fruits": 45.21}, {"nom": "Poêlée ratatouille cuisinée", "marque": "Bonduelle", "label": "A", "energie": 283.0, "gras": 0.6, "sucres": 3.4, "sel": 0.7, "proteines": 1.2, "fibres": 2.6, "fruits": 85.1}, {"nom": "Ratatouille recette d'aucy (375 g)", "marque": "D'aucy", "label": "A", "energie": 185.0, "gras": 0.1, "sucres": 3.1, "sel": 0.61, "proteines": 1.2, "fibres": 2.3, "fruits": 93.485}, {"nom": "4 galettes lentilles, boulgour et légumes", "marque": "Mon repas végétal", "label": "A", "energie": 628.0, "gras": 0.7, "sucres": 2.3, "sel": 0.71, "proteines": 4.7, "fibres": 4.7, "fruits": 68.0}, {"nom": "Chili sin carne with brown rice", "marque": "Carrefour", "label": "A", "energie": 433.0, "gras": 0.4, "sucres": 2.0, "sel": 0.42, "proteines": 5.6, "fibres": 4.1, "fruits": 56.137}, {"nom": "Légumes cuisinés poêlée indienne (boîte 580 g)", "marque": "U", "label": "A", "energie": 297.0, "gras": 0.3, "sucres": 2.3, "sel": 0.58, "proteines": 2.6, "fibres": 2.6, "fruits": 61.759}, {"nom": "Cabillaud sauce citron et riz aux petits légumes", "marque": "Leader Price", "label": "A", "energie": 462.0, "gras": 0.98, "sucres": 1.2, "sel": 0.38, "proteines": 8.9, "fibres": 0.9, "fruits": 8.4}, {"nom": "8 palets de légumes", "marque": "Notre Jardin", "label": "A", "energie": 380.0, "gras": 0.7, "sucres": 2.7, "sel": 0.93, "proteines": 2.4, "fibres": 2.1, "fruits": 92.78}, {"nom": "8 palets de légumes préfrits", "marque": "Picard", "label": "A", "energie": 426.0, "gras": 1.2, "sucres": 2.2, "sel": 0.55, "proteines": 4.0, "fibres": 3.5, "fruits": 64.69}, {"nom": "Chili sin carne vegan", "marque": "Kania", "label": "A", "energie": 318.0, "gras": 0.3, "sucres": 1.0, "sel": 0.88, "proteines": 4.9, "fibres": 4.1, "fruits": 42.49}, {"nom": "Chilli sin carne", "marque": "Auchan Bio", "label": "A", "energie": 293.0, "gras": 0.2, "sucres": 3.3, "sel": 0.75, "proteines": 3.5, "fibres": 3.7, "fruits": 41.45}, {"nom": "Ratatouille recette niçoise", "marque": "D'aucy", "label": "A", "energie": 145.0, "gras": 0.1, "sucres": 3.6, "sel": 0.85, "proteines": 1.1, "fibres": 1.9, "fruits": 95.138}, {"nom": "Au menu : poulet, légumes, petites pâtes, mozzarella (900 g)", "marque": "Picard", "label": "A", "energie": 435.6, "gras": 1.2, "sucres": 2.4, "sel": 0.55, "proteines": 7.3, "fibres": 1.6, "fruits": 55.36}, {"nom": "8 palets de légumes (75 % de légumes)", "marque": "Marque Repère", "label": "B", "energie": 421.0, "gras": 0.5, "sucres": 2.2, "sel": 0.72, "proteines": 4.1, "fibres": 2.0, "fruits": 75.0}, {"nom": "Couscous de légumes et boulettes aux lentilles, plat veggie (320 g)", "marque": "D'aucy", "label": "B", "energie": 464.0, "gras": 0.4, "sucres": 1.5, "sel": 0.71, "proteines": 5.8, "fibres": 3.2, "fruits": 35.21}, {"nom": "Cabillaud, fondue de poireaux et riz aux graines de pavot", "marque": "WW", "label": "B", "energie": 438.0, "gras": 1.1, "sucres": 1.5, "sel": 0.6, "proteines": 7.4, "fibres": 1.0, "fruits": 35.25}, {"nom": "Colin d'Alaska sauce citron et riz", "marque": "Carrefour", "label": "B", "energie": 427.0, "gras": 1.4, "sucres": 0.9, "sel": 0.3, "proteines": 6.8, "fibres": 0.9, "fruits": 12.6}, {"nom": "Cassoulet au confit de canard (boîte 840 g)", "marque": "U", "label": "B", "energie": 656.0, "gras": 2.9, "sucres": 0.5, "sel": 0.74, "proteines": 11.0, "fibres": 3.6, "fruits": 3.15}, {"nom": "Salade de pâtes torsades et poulet rôti", "marque": "Casino", "label": "B", "energie": 434.0, "gras": 0.4, "sucres": 0.8, "sel": 0.54, "proteines": 4.6, "fibres": 1.9, "fruits": 42.5}, {"nom": "Salade de pâtes, pesto et tomates séchées", "marque": "Croquez Bio", "label": "B", "energie": 823.9, "gras": 1.3, "sucres": 0.7, "sel": 1.0, "proteines": 3.7, "fibres": 2.58, "fruits": 87.5}, {"nom": "6 crêpes roulées jambon, fromage & champignons", "marque": "Findus", "label": "B", "energie": 658.3, "gras": 1.5, "sucres": 2.5, "sel": 0.51, "proteines": 6.8, "fibres": 1.1, "fruits": 22.5}, {"nom": "Crêpe jambon fromage (1 kg)", "marque": "Auchan", "label": "B", "energie": 496.0, "gras": 0.9, "sucres": 2.9, "sel": 0.73, "proteines": 6.4, "fibres": 0.9, "fruits": 0.0}, {"nom": "Fraich'up pizza poulet barbecue (600 g)", "marque": "Buitoni", "label": "B", "energie": 904.0, "gras": 2.0, "sucres": 2.4, "sel": 0.74, "proteines": 11.4, "fibres": 1.8, "fruits": 1.18}, {"nom": "Pavé de merlu sauce citronnée, riz safrané", "marque": "Claude Léger", "label": "B", "energie": 531.0, "gras": 1.3, "sucres": 0.0, "sel": 0.56, "proteines": 6.2, "fibres": 1.1, "fruits": 10.1}, {"nom": "La paëlla valenciana : poulet rôti, chorizo, fruits de mer", "marque": "Fleury Michon", "label": "B", "energie": 765.0, "gras": 1.6, "sucres": 0.7, "sel": 0.69, "proteines": 11.0, "fibres": 1.2, "fruits": 12.81}, {"nom": "Risotto au saumon et épinards à la crème", "marque": "Fleury Michon", "label": "B", "energie": 591.0, "gras": 2.0, "sucres": 0.6, "sel": 0.6, "proteines": 6.7, "fibres": 1.0, "fruits": 17.058}, {"nom": "Blanquette de poulet, riz à la crème", "marque": "Casino", "label": "B", "energie": 467.0, "gras": 2.0, "sucres": 0.9, "sel": 0.47, "proteines": 5.6, "fibres": 0.7, "fruits": 14.62}, {"nom": "Blanquette de veau (400 g)", "marque": "Netto", "label": "B", "energie": 281.0, "gras": 0.9, "sucres": 0.9, "sel": 0.88, "proteines": 4.9, "fibres": 1.3, "fruits": 20.5}, {"nom": "Blanquette de veau (400 g)", "marque": "Monique Ranou", "label": "B", "energie": 281.0, "gras": 0.9, "sucres": 0.9, "sel": 0.88, "proteines": 4.9, "fibres": 1.3, "fruits": 20.875}, {"nom": "Blanquette de volaille et riz", "marque": "Picard", "label": "B", "energie": 483.8, "gras": 2.0, "sucres": 1.1, "sel": 0.41, "proteines": 6.5, "fibres": 0.7, "fruits": 5.74}, {"nom": "Blanquette de volaille à la crème fraîche de Normandie (900 g)", "marque": "Marie", "label": "B", "energie": 519.0, "gras": 1.8, "sucres": 1.7, "sel": 0.66, "proteines": 7.3, "fibres": 1.1, "fruits": 19.14}, {"nom": "Couscous poulet merguez (900 g)", "marque": "Carrefour", "label": "B", "energie": 502.0, "gras": 1.1, "sucres": 1.8, "sel": 0.8, "proteines": 7.5, "fibres": 1.4, "fruits": 24.5}, {"nom": "Ravioli sauce viande pimentée", "marque": "real Quality", "label": "B", "energie": 324.9, "gras": 0.2, "sucres": 2.3, "sel": 0.8, "proteines": 3.0, "fibres": 0.6, "fruits": 8.35}, {"nom": "2 cordons bleus de poulet", "marque": "Picard", "label": "C", "energie": 899.3, "gras": 2.6, "sucres": 1.3, "sel": 1.18, "proteines": 15.6, "fibres": 1.1, "fruits": 0.0}, {"nom": "Fraich'up pizza 3 viandes (590 g)", "marque": "Buitoni", "label": "C", "energie": 941.0, "gras": 2.2, "sucres": 2.0, "sel": 0.8, "proteines": 11.4, "fibres": 1.7, "fruits": 1.16}, {"nom": "Au cœur de la région piémontaise (pommes de terre, poisson)", "marque": "Petit Navire", "label": "C", "energie": 602.09, "gras": 0.909, "sucres": 0.818, "sel": 0.909, "proteines": 6.818, "fibres": 1.0, "fruits": 15.6}, {"nom": "Filet de saumon, purée de brocolis", "marque": "Fleury Michon", "label": "C", "energie": 456.0, "gras": 1.9, "sucres": 2.4, "sel": 0.66, "proteines": 6.8, "fibres": 1.2, "fruits": 18.0}, {"nom": "Merlu blanc, riz long, sauce au beurre blanc", "marque": "D'aucy", "label": "C", "energie": 500.0, "gras": 1.5, "sucres": 0.6, "sel": 0.68, "proteines": 5.7, "fibres": 1.5, "fruits": 9.2}, {"nom": "Paëlla surgelée (1 kg)", "marque": "Winny", "label": "C", "energie": 534.0, "gras": 0.8, "sucres": 1.0, "sel": 1.0, "proteines": 4.9, "fibres": 0.8, "fruits": 23.0}, {"nom": "Poulet curry coco et riz basmati", "marque": "Agis", "label": "C", "energie": 634.6, "gras": 3.1, "sucres": 1.6, "sel": 0.51, "proteines": 8.5, "fibres": 0.9, "fruits": 2.48}, {"nom": "Poulet riz basmati sauce lait de coco et curry", "marque": "Casino", "label": "C", "energie": 582.0, "gras": 2.8, "sucres": 1.5, "sel": 0.56, "proteines": 6.3, "fibres": 0.7, "fruits": 12.38}, {"nom": "Blanquette de volaille et riz (450 g)", "marque": "Auchan", "label": "C", "energie": 462.0, "gras": 1.2, "sucres": 1.3, "sel": 0.69, "proteines": 5.4, "fibres": 0.5, "fruits": 7.46}, {"nom": "Nuggets de poulet (400 g)", "marque": "Volae (Intermarché)", "label": "C", "energie": 949.0, "gras": 2.2, "sucres": 1.4, "sel": 1.1, "proteines": 13.0, "fibres": 2.1, "fruits": 0.0}, {"nom": "Nuggets de poulet (500 g)", "marque": "Netto", "label": "C", "energie": 1017.0, "gras": 2.8, "sucres": 0.9, "sel": 1.0, "proteines": 8.4, "fibres": 5.0, "fruits": 0.0}, {"nom": "4 mini gratins à la dauphinoise", "marque": "Toupargel", "label": "C", "energie": 442.5, "gras": 3.0, "sucres": 2.8, "sel": 0.58, "proteines": 2.7, "fibres": 1.6, "fruits": 0.037}, {"nom": "Cassolette de fruits de mer, poisson et riz", "marque": "Leader Price", "label": "C", "energie": 520.0, "gras": 3.0, "sucres": 0.9, "sel": 0.483, "proteines": 4.4, "fibres": 0.6, "fruits": 0.357}, {"nom": "Filet de cabillaud, riz, fondue de poireaux", "marque": "Fleury Michon", "label": "C", "energie": 451.2, "gras": 2.2, "sucres": 1.0, "sel": 0.75, "proteines": 5.4, "fibres": 1.2, "fruits": 22.24}, {"nom": "Lasagnes bolognaise", "marque": "Casino", "label": "C", "energie": 471.0, "gras": 1.9, "sucres": 5.0, "sel": 0.75, "proteines": 6.5, "fibres": 2.3, "fruits": 30.38}, {"nom": "Paëlla au poulet et son riz cuisiné", "marque": "U", "label": "C", "energie": 648.0, "gras": 1.1, "sucres": 1.0, "sel": 0.82, "proteines": 7.2, "fibres": 1.2, "fruits": 12.57}, {"nom": "Riz au curry et légumes", "marque": "Uncle Ben's", "label": "C", "energie": 714.0, "gras": 0.4, "sucres": 0.9, "sel": 0.62, "proteines": 3.4, "fibres": 1.2, "fruits": 15.479}, {"nom": "Blanquette de veau et son riz", "marque": "Leader Price", "label": "C", "energie": 500.2, "gras": 1.5, "sucres": 0.5, "sel": 0.87, "proteines": 5.5, "fibres": 1.2, "fruits": 12.818}, {"nom": "4 cordons bleus de poulet surgelés", "marque": "Repère", "label": "C", "energie": 810.0, "gras": 1.9, "sucres": 1.8, "sel": 1.3, "proteines": 12.0, "fibres": 2.0, "fruits": 0.0}, {"nom": "Cordon bleu de poulet surgelés", "marque": "Casino", "label": "C", "energie": 900.0, "gras": 2.3, "sucres": 1.9, "sel": 1.3, "proteines": 13.0, "fibres": 2.1, "fruits": 0.0}, {"nom": "Cordons bleus de poulet (100% filet)", "marque": "Casino", "label": "C", "energie": 919.0, "gras": 2.4, "sucres": 2.0, "sel": 1.4, "proteines": 13.0, "fibres": 2.4, "fruits": 0.0}, {"nom": "Cordons bleus de poulet x10", "marque": "Auchan", "label": "C", "energie": 786.0, "gras": 2.1, "sucres": 1.4, "sel": 1.3, "proteines": 13.0, "fibres": 1.1, "fruits": 0.0}, {"nom": "20 crêpes jambon fromage", "marque": "U", "label": "C", "energie": 647.0, "gras": 1.4, "sucres": 3.5, "sel": 0.85, "proteines": 6.8, "fibres": 0.9, "fruits": 1.02}, {"nom": "4 mini gratins dauphinois", "marque": "Findus", "label": "C", "energie": 529.6, "gras": 4.5, "sucres": 0.6, "sel": 0.39, "proteines": 2.8, "fibres": 2.1, "fruits": 5.1}, {"nom": "Poêlée tartiflette (900 g)", "marque": "Carrefour", "label": "C", "energie": 674.0, "gras": 3.0, "sucres": 1.5, "sel": 0.47, "proteines": 4.3, "fibres": 1.1, "fruits": 5.0}, {"nom": "Fraich'up So Creamy pizza façon raclette (580 g)", "marque": "Buitoni", "label": "C", "energie": 954.0, "gras": 3.6, "sucres": 1.5, "sel": 0.72, "proteines": 9.4, "fibres": 1.7, "fruits": 3.155}, {"nom": "Fraich'up pizza surgelée 4 fromages (3x600 g)", "marque": "Buitoni", "label": "C", "energie": 979.0, "gras": 4.3, "sucres": 1.9, "sel": 0.72, "proteines": 11.8, "fibres": 1.5, "fruits": 5.069}, {"nom": "Fraich'up pizza surgelée 4 fromages (600 g)", "marque": "Buitoni", "label": "C", "energie": 979.0, "gras": 4.3, "sucres": 1.9, "sel": 0.72, "proteines": 11.8, "fibres": 1.5, "fruits": 5.1}, {"nom": "Colin d'Alaska à la bordelaise et riz aux légumes", "marque": "Picard", "label": "C", "energie": 623.0, "gras": 3.5, "sucres": 0.9, "sel": 0.74, "proteines": 6.0, "fibres": 0.6, "fruits": 15.65}, {"nom": "Saumon atlantique, fondue de poireaux, crème fraîche et estragon", "marque": "Marie", "label": "C", "energie": 716.0, "gras": 5.2, "sucres": 1.2, "sel": 0.56, "proteines": 11.0, "fibres": 0.7, "fruits": 20.8}, {"nom": "Saumon et duo de riz, sauce beurre blanc", "marque": "Casino Bio", "label": "C", "energie": 657.0, "gras": 3.1, "sucres": 0.0, "sel": 0.76, "proteines": 5.9, "fibres": 1.4, "fruits": 2.0}, {"nom": "Cannelloni à la bolognaise", "marque": "Leader Price", "label": "C", "energie": 526.0, "gras": 2.1, "sucres": 2.5, "sel": 0.81, "proteines": 7.1, "fibres": 2.7, "fruits": 28.08}, {"nom": "Riz cantonnais (350 g)", "marque": "Isali", "label": "C", "energie": 816.1, "gras": 1.5, "sucres": 1.4, "sel": 0.875, "proteines": 6.2, "fibres": 1.071, "fruits": 21.6}, {"nom": "4 cordons bleus de dinde surgelés", "marque": "Savourel", "label": "C", "energie": 618.5, "gras": 2.5, "sucres": 1.9, "sel": 1.5, "proteines": 10.5, "fibres": 1.0, "fruits": 0.0}, {"nom": "3 pizzas margherita surgelées", "marque": "Winny", "label": "C", "energie": 793.0, "gras": 1.4, "sucres": 2.5, "sel": 1.16, "proteines": 5.5, "fibres": 2.1, "fruits": 30.8}, {"nom": "Pizzetta 4 formaggi (2x185 g)", "marque": "Buitoni", "label": "C", "energie": 945.0, "gras": 3.8, "sucres": 3.2, "sel": 1.2, "proteines": 11.1, "fibres": 2.0, "fruits": 23.875}, {"nom": "Recette d'Inde : samossas légumes x4 + 2 sauces", "marque": "Auchan", "label": "C", "energie": 760.0, "gras": 0.8, "sucres": 4.4, "sel": 1.1, "proteines": 5.8, "fibres": 2.5, "fruits": 31.7}, {"nom": "6 crêpes jambon emmental", "marque": "Casino", "label": "C", "energie": 711.0, "gras": 1.9, "sucres": 4.2, "sel": 1.2, "proteines": 6.1, "fibres": 1.8, "fruits": 0.0}, {"nom": "Mini gratin (480 g)", "marque": "Duc de Coeur", "label": "C", "energie": 567.0, "gras": 5.4, "sucres": 2.4, "sel": 0.56, "proteines": 3.2, "fibres": 1.5, "fruits": 0.56}, {"nom": "Four à pierre pizza surgelée bœuf bolognaise (345 g)", "marque": "Buitoni", "label": "C", "energie": 815.0, "gras": 2.1, "sucres": 4.4, "sel": 1.1, "proteines": 8.5, "fibres": 1.9, "fruits": 26.86}, {"nom": "8 samossas au poulet curry", "marque": "Auchan", "label": "C", "energie": 1049.0, "gras": 2.9, "sucres": 4.1, "sel": 1.0, "proteines": 9.1, "fibres": 0.0, "fruits": 3.66}, {"nom": "Mini gratin dauphinois", "marque": "Toque du Chef", "label": "C", "energie": 616.0, "gras": 6.9, "sucres": 2.6, "sel": 0.599, "proteines": 3.8, "fibres": 1.196, "fruits": 0.0}, {"nom": "Poêlée franc-comtoise", "marque": "Leader Price", "label": "C", "energie": 773.0, "gras": 4.9, "sucres": 1.9, "sel": 0.914, "proteines": 5.5, "fibres": 2.3, "fruits": 8.25}, {"nom": "8 nems poulet surgelés 2 sauces nuoc mam", "marque": "Wassila", "label": "C", "energie": 806.0, "gras": 1.2, "sucres": 2.6, "sel": 1.6, "proteines": 5.3, "fibres": 0.0, "fruits": 12.9}, {"nom": "Pizza 4 fromages", "marque": "Trattoria Alfredo", "label": "C", "energie": 945.0, "gras": 5.2, "sucres": 3.4, "sel": 1.0, "proteines": 10.5, "fibres": 3.66, "fruits": 21.0}, {"nom": "2 cordons bleus", "marque": "Iglo", "label": "D", "energie": 1079.0, "gras": 3.8, "sucres": 0.3, "sel": 1.2, "proteines": 18.9, "fibres": 0.7, "fruits": 0.0}, {"nom": "4 cordons bleus de dinde surgelés", "marque": "Casino", "label": "D", "energie": 920.0, "gras": 4.0, "sucres": 1.9, "sel": 1.4, "proteines": 12.0, "fibres": 0.62, "fruits": 0.0}, {"nom": "Cordon bleu volaille aux 2 fromages", "marque": "Auchan", "label": "D", "energie": 930.0, "gras": 3.3, "sucres": 2.0, "sel": 1.4, "proteines": 13.0, "fibres": 1.9, "fruits": 0.0}, {"nom": "Cordons bleus de dinde (5 kg)", "marque": "Pomona", "label": "D", "energie": 934.0, "gras": 2.8, "sucres": 1.9, "sel": 1.5, "proteines": 13.0, "fibres": 1.8, "fruits": 0.0}, {"nom": "Cordons bleus de dinde aux 2 fromages", "marque": "Carrefour", "label": "D", "energie": 930.0, "gras": 3.3, "sucres": 2.0, "sel": 1.4, "proteines": 13.0, "fibres": 1.9, "fruits": 0.0}, {"nom": "Cordons bleus de poulet x10", "marque": "Douce France", "label": "D", "energie": 982.0, "gras": 3.3, "sucres": 2.3, "sel": 1.4, "proteines": 12.0, "fibres": 1.0, "fruits": 0.0}, {"nom": "12 mini-croques à la truffe blanche d'été", "marque": "Auchan", "label": "D", "energie": 889.0, "gras": 4.7, "sucres": 3.2, "sel": 1.2, "proteines": 10.0, "fibres": 2.2, "fruits": 1.48}, {"nom": "2 crêpes jambon supérieur et emmental", "marque": "La Crêpe de Brocéliande", "label": "D", "energie": 687.5, "gras": 4.3, "sucres": 1.2, "sel": 1.2, "proteines": 6.0, "fibres": 2.1, "fruits": 0.0}, {"nom": "20 mini croque-monsieur jambon emmental", "marque": "Carrefour", "label": "D", "energie": 862.0, "gras": 4.8, "sucres": 4.9, "sel": 0.92, "proteines": 9.5, "fibres": 1.9, "fruits": 0.46}, {"nom": "20 mini croque-monsieur jambon emmental (240 g)", "marque": "Auchan", "label": "D", "energie": 793.0, "gras": 4.7, "sucres": 4.6, "sel": 0.87, "proteines": 8.7, "fibres": 1.3, "fruits": 0.15}, {"nom": "20 mini croque-monsieur surgelés", "marque": "Monique Ranou", "label": "D", "energie": 765.0, "gras": 3.8, "sucres": 4.7, "sel": 1.1, "proteines": 9.4, "fibres": 1.6, "fruits": 0.03}, {"nom": "Four à pierre pizza surgelée chorizo (330 g)", "marque": "Buitoni", "label": "D", "energie": 939.0, "gras": 2.3, "sucres": 3.9, "sel": 1.4, "proteines": 9.4, "fibres": 1.9, "fruits": 21.533}, {"nom": "Fraîch'up pepperoni deluxe (550 g)", "marque": "Buitoni", "label": "D", "energie": 982.0, "gras": 2.8, "sucres": 5.0, "sel": 1.3, "proteines": 9.5, "fibres": 1.6, "fruits": 0.01}, {"nom": "Choucroute garnie d'Alsace cuisinée au Riesling", "marque": "Carrefour", "label": "D", "energie": 630.0, "gras": 4.2, "sucres": 0.5, "sel": 1.6, "proteines": 7.1, "fibres": 2.3, "fruits": 47.1}, {"nom": "2 quiches lorraines", "marque": "Casino", "label": "D", "energie": 918.0, "gras": 6.7, "sucres": 1.4, "sel": 0.78, "proteines": 8.9, "fibres": 0.0, "fruits": 0.0}, {"nom": "Croque-monsieur (280 g)", "marque": "Sans marque", "label": "D", "energie": 990.7, "gras": 5.2, "sucres": 2.8, "sel": 1.2, "proteines": 11.3, "fibres": 1.3, "fruits": 0.0}, {"nom": "Bella Napoli pizza surgelée 4 formaggi", "marque": "Buitoni", "label": "D", "energie": 1000.0, "gras": 4.6, "sucres": 3.4, "sel": 1.3, "proteines": 11.2, "fibres": 1.0, "fruits": 15.9}, {"nom": "Four à pierre pizza surgelée 4 fromages (330 g)", "marque": "Buitoni", "label": "D", "energie": 971.0, "gras": 4.1, "sucres": 3.6, "sel": 1.3, "proteines": 11.9, "fibres": 1.7, "fruits": 11.102}, {"nom": "Four à pierre pizza surgelée 4 fromages (3x330 g)", "marque": "Buitoni", "label": "D", "energie": 971.0, "gras": 4.1, "sucres": 3.6, "sel": 1.3, "proteines": 11.9, "fibres": 1.7, "fruits": 11.1}, {"nom": "Margherita, pizza cotta su pietra", "marque": "Conad", "label": "D", "energie": 984.0, "gras": 3.9, "sucres": 4.6, "sel": 1.5, "proteines": 10.0, "fibres": 2.8, "fruits": 19.82}, {"nom": "Pizza chorizo poivrons (0,18 kg)", "marque": "Auchan", "label": "D", "energie": 1011.0, "gras": 4.2, "sucres": 2.2, "sel": 1.3, "proteines": 10.0, "fibres": 2.2, "fruits": 17.35}, {"nom": "6 samossas aux légumes, recette indienne", "marque": "Monoprix", "label": "D", "energie": 824.0, "gras": 2.5, "sucres": 8.1, "sel": 1.6, "proteines": 3.3, "fibres": 2.5, "fruits": 32.1}, {"nom": "Crousti'zza quatre fromages", "marque": "Auchan", "label": "D", "energie": 1076.0, "gras": 5.2, "sucres": 1.3, "sel": 1.3, "proteines": 12.0, "fibres": 2.4, "fruits": 14.47}, {"nom": "2 quiches lorraines", "marque": "Verrière Traiteur", "label": "D", "energie": 1122.0, "gras": 7.9, "sucres": 2.6, "sel": 1.0, "proteines": 8.6, "fibres": 2.11, "fruits": 0.25}, {"nom": "10 feuilletés au fromage", "marque": "Carrefour", "label": "D", "energie": 1157.0, "gras": 6.6, "sucres": 4.2, "sel": 1.1, "proteines": 4.8, "fibres": 0.9, "fruits": 0.0}, {"nom": "4 formaggi italiani", "marque": "Picard", "label": "D", "energie": 1055.2, "gras": 6.6, "sucres": 5.3, "sel": 1.09, "proteines": 12.0, "fibres": 2.4, "fruits": 19.7}, {"nom": "Quiche lorraine (400 g)", "marque": "U", "label": "D", "energie": 1061.0, "gras": 9.0, "sucres": 1.9, "sel": 0.85, "proteines": 7.6, "fibres": 1.2, "fruits": 0.0}, {"nom": "Quiche lorraine x2 (260 g)", "marque": "Monique Ranou", "label": "D", "energie": 1137.0, "gras": 8.2, "sucres": 2.0, "sel": 0.9, "proteines": 7.8, "fibres": 0.6, "fruits": 0.0}, {"nom": "4 friands à la viande", "marque": "TLJ", "label": "D", "energie": 1450.0, "gras": 9.9, "sucres": 1.6, "sel": 0.8, "proteines": 8.6, "fibres": 1.7, "fruits": 0.0}, {"nom": "Feuilletés à la saucisse (350 g)", "marque": "Carrefour", "label": "D", "energie": 1177.0, "gras": 8.9, "sucres": 2.4, "sel": 1.2, "proteines": 7.6, "fibres": 1.1, "fruits": 0.0}, {"nom": "12 quiches lorraines", "marque": "Thiriet", "label": "D", "energie": 1069.0, "gras": 7.9, "sucres": 2.9, "sel": 1.3, "proteines": 8.7, "fibres": 0.8, "fruits": 0.29}, {"nom": "15 mini quiches", "marque": "Carrefour", "label": "D", "energie": 1235.0, "gras": 9.9, "sucres": 3.0, "sel": 1.2, "proteines": 8.0, "fibres": 1.5, "fruits": 57.0}, {"nom": "20 mini saucisses en feuilletés", "marque": "Auchan", "label": "D", "energie": 1182.0, "gras": 8.9, "sucres": 2.3, "sel": 1.3, "proteines": 7.6, "fibres": 1.6, "fruits": 0.08}, {"nom": "4 feuilletés jambon fromage", "marque": "Sans marque", "label": "D", "energie": 1234.0, "gras": 9.2, "sucres": 3.4, "sel": 1.2, "proteines": 6.4, "fibres": 2.3, "fruits": 0.0}, {"nom": "6 paniers emmental chorizo", "marque": "Toupargel", "label": "D", "energie": 1274.0, "gras": 10.7, "sucres": 2.6, "sel": 1.0, "proteines": 7.9, "fibres": 1.5, "fruits": 0.29}, {"nom": "2 quiches lorraines", "marque": "Marie", "label": "D", "energie": 1167.0, "gras": 12.0, "sucres": 1.2, "sel": 0.84, "proteines": 11.0, "fibres": 0.7, "fruits": 0.0}, {"nom": "20 mini feuilletés saucisse", "marque": "Netto", "label": "D", "energie": 1248.0, "gras": 9.4, "sucres": 2.4, "sel": 1.4, "proteines": 8.2, "fibres": 1.5, "fruits": 0.0}, {"nom": "4 paniers jambon fromage", "marque": "Repère", "label": "D", "energie": 1169.1, "gras": 11.0, "sucres": 2.4, "sel": 1.1, "proteines": 8.3, "fibres": 1.0, "fruits": 0.2}, {"nom": "Feuilletés friands saucisse sauce béchamel", "marque": "Auchan", "label": "D", "energie": 1281.0, "gras": 11.0, "sucres": 1.9, "sel": 1.1, "proteines": 7.5, "fibres": 1.5, "fruits": 0.0}, {"nom": "10 friands au fromage", "marque": "Argel", "label": "E", "energie": 1291.6, "gras": 9.6, "sucres": 2.8, "sel": 1.6, "proteines": 6.9, "fibres": 1.0, "fruits": 0.32}, {"nom": "2 friands viande", "marque": "Netto", "label": "E", "energie": 1504.0, "gras": 11.0, "sucres": 1.2, "sel": 1.2, "proteines": 9.1, "fibres": 1.7, "fruits": 0.37}, {"nom": "20 mini gougères au Comté", "marque": "Carrefour", "label": "E", "energie": 1502.0, "gras": 14.0, "sucres": 0.8, "sel": 1.2, "proteines": 14.0, "fibres": 1.3, "fruits": 0.0}, {"nom": "20 mini-feuilletés saucisse", "marque": "Picard", "label": "E", "energie": 1205.0, "gras": 9.3, "sucres": 1.3, "sel": 1.52, "proteines": 8.7, "fibres": 2.0, "fruits": 3.45}, {"nom": "3 friands à la saucisse", "marque": "Marks & Spencer", "label": "E", "energie": 1504.5, "gras": 13.8, "sucres": 2.2, "sel": 1.03, "proteines": 11.1, "fibres": 1.6, "fruits": 1.19}, {"nom": "30 festifs : reblochon, champignon, Saint-Jacques, saumon", "marque": "Carrefour", "label": "E", "energie": 1347.0, "gras": 9.4, "sucres": 1.9, "sel": 1.4, "proteines": 5.5, "fibres": 1.0, "fruits": 12.82}, {"nom": "4 feuilletés chèvre", "marque": "Pouce", "label": "E", "energie": 1342.0, "gras": 13.0, "sucres": 2.2, "sel": 1.1, "proteines": 7.3, "fibres": 1.6, "fruits": 0.38}, {"nom": "4 paniers fromage de chèvre", "marque": "Picard", "label": "E", "energie": 1299.0, "gras": 14.3, "sucres": 4.2, "sel": 1.067, "proteines": 8.5, "fibres": 1.0, "fruits": 0.0}, {"nom": "Croissants au beurre jambon fromage (300 g)", "marque": "U", "label": "E", "energie": 1088.0, "gras": 11.0, "sucres": 3.1, "sel": 1.4, "proteines": 9.7, "fibres": 1.0, "fruits": 0.0}, {"nom": "Plateau apéritif de pâtés en croûte", "marque": "Carrefour", "label": "E", "energie": 1165.0, "gras": 8.5, "sucres": 1.0, "sel": 1.7, "proteines": 12.0, "fibres": 1.5, "fruits": 1.65}, {"nom": "2 tartelettes fermières à la fourme", "marque": "Verrière Traiteur", "label": "E", "energie": 1092.0, "gras": 11.4, "sucres": 2.3, "sel": 1.3, "proteines": 6.7, "fibres": 1.597, "fruits": 3.963}, {"nom": "Pâté lorrain (450 g)", "marque": "Pays Gourmand", "label": "E", "energie": 1250.0, "gras": 9.4, "sucres": 1.7, "sel": 1.549, "proteines": 11.0, "fibres": 0.8, "fruits": 1.0}, {"nom": "Quiche lorraine", "marque": "Intermarché", "label": "E", "energie": 1263.0, "gras": 13.0, "sucres": 1.8, "sel": 1.3, "proteines": 11.0, "fibres": 1.2, "fruits": 0.0}, {"nom": "16 mini feuilletés aux escargots à la bourguignonne", "marque": "Auchan", "label": "E", "energie": 1940.0, "gras": 29.0, "sucres": 1.4, "sel": 1.2, "proteines": 8.2, "fibres": 1.6, "fruits": 2.89}, {"nom": "6 feuilletés lorrains", "marque": "Toupargel", "label": "E", "energie": 1371.8, "gras": 12.0, "sucres": 1.0, "sel": 1.3, "proteines": 7.8, "fibres": 1.4, "fruits": 0.91}, {"nom": "Apéri'Croq nature (450 g)", "marque": "Roland (Monterrat)", "label": "E", "energie": 1365.0, "gras": 9.0, "sucres": 1.2, "sel": 1.8, "proteines": 8.2, "fibres": 2.209, "fruits": 0.0}, {"nom": "Mini bouchées duo fromages chèvre", "marque": "Les Recettes Apéritives", "label": "E", "energie": 1723.0, "gras": 17.0, "sucres": 2.2, "sel": 1.1, "proteines": 7.3, "fibres": 1.7, "fruits": 0.86}, {"nom": "9 mini pizz' aux fromages", "marque": "Casino", "label": "E", "energie": 1375.0, "gras": 8.3, "sucres": 0.9, "sel": 1.7, "proteines": 12.1, "fibres": 0.2, "fruits": 0.0}, {"nom": "Galette lardons chèvre (195 g)", "marque": "Casino", "label": "E", "energie": 1026.0, "gras": 8.0, "sucres": 1.0, "sel": 2.2, "proteines": 15.0, "fibres": 1.9, "fruits": 0.0}, {"nom": "2 friands à la viande", "marque": "Marque Repère", "label": "E", "energie": 1374.0, "gras": 13.0, "sucres": 1.0, "sel": 1.525, "proteines": 8.6, "fibres": 1.7, "fruits": 0.0}, {"nom": "4 friands", "marque": "Winny", "label": "E", "energie": 1504.0, "gras": 11.0, "sucres": 1.8, "sel": 1.5, "proteines": 8.9, "fibres": 2.878, "fruits": 1.68}, {"nom": "Mini pizza formaggi 3x3", "marque": "Italpizza", "label": "E", "energie": 1296.0, "gras": 5.6, "sucres": 2.3, "sel": 2.7, "proteines": 11.0, "fibres": 0.1, "fruits": 14.0}, {"nom": "12 mini bouchées feuilletées", "marque": "Maison Mariebel", "label": "E", "energie": 2332.0, "gras": 19.0, "sucres": 0.5, "sel": 1.4, "proteines": 8.2, "fibres": 2.7, "fruits": 0.0}], "modeles": {"m7": {"criteres": [{"code": "en", "nom": "Énergie", "unite": "kJ", "sens": "min"}, {"code": "sa", "nom": "Graisses saturées", "unite": "g", "sens": "min"}, {"code": "su", "nom": "Sucres", "unite": "g", "sens": "min"}, {"code": "so", "nom": "Sodium", "unite": "mg", "sens": "min"}, {"code": "pr", "nom": "Protéines", "unite": "g", "sens": "max"}, {"code": "fi", "nom": "Fibres", "unite": "g", "sens": "max"}, {"code": "fr", "nom": "Fruits, légumes, légumineuses, noix", "unite": "%", "sens": "max"}], "poids": {"en": 14, "sa": 14, "su": 21, "so": 28, "pr": 9, "fi": 7, "fr": 7}, "profils": [{"en": 1286.0, "sa": 4.2, "su": 9.0, "so": 605.0, "pr": 1.0, "fi": 1.6, "fr": 20.0}, {"en": 780.0, "sa": 3.7, "su": 4.5, "so": 540.0, "pr": 3.0, "fi": 1.6, "fr": 20.0}, {"en": 498.0, "sa": 2.0, "su": 3.8, "so": 438.0, "pr": 7.25, "fi": 2.105, "fr": 44.0}, {"en": 264.0, "sa": 2.0, "su": 3.8, "so": 386.0, "pr": 19.0, "fi": 2.105, "fr": 51.0}], "lam": 70}, "m3": {"criteres": [{"code": "en", "nom": "Énergie", "unite": "kJ", "sens": "min"}, {"code": "so", "nom": "Sodium", "unite": "mg", "sens": "min"}, {"code": "fr", "nom": "Fruits, légumes, légumineuses, noix", "unite": "%", "sens": "max"}], "poids": {"en": 29, "so": 57, "fr": 14}, "profils": [{"en": 1249.0, "so": 660.0, "fr": 34.0}, {"en": 1052.0, "so": 476.0, "fr": 34.0}, {"en": 433.5, "so": 438.0, "fr": 34.0}, {"en": 144.0, "so": 386.0, "fr": 38.0}], "lam": 60}, "super": {"criteres": [{"code": "en", "nom": "Énergie", "unite": "kJ", "sens": "min"}, {"code": "sa", "nom": "Graisses saturées", "unite": "g", "sens": "min"}, {"code": "su", "nom": "Sucres", "unite": "g", "sens": "min"}, {"code": "so", "nom": "Sel", "unite": "g", "sens": "min"}, {"code": "pe", "nom": "Protéines (en % de l'énergie)", "unite": "%", "sens": "max"}, {"code": "fi", "nom": "Fibres", "unite": "g", "sens": "max"}, {"code": "fr", "nom": "Fruits, légumes, légumineuses, noix", "unite": "%", "sens": "max"}], "poids": {"en": 10, "sa": 15, "su": 15, "so": 20, "pe": 10, "fi": 15, "fr": 15}, "profils": [{"en": 1150, "sa": 5.0, "su": 22.5, "so": 1.5, "pe": 4, "fi": 0.75, "fr": 20}, {"en": 940, "sa": 3.5, "su": 17.0, "so": 1.1, "pe": 8, "fi": 1.5, "fr": 40}, {"en": 670, "sa": 2.5, "su": 11.0, "so": 0.7, "pe": 12, "fi": 3.0, "fr": 60}, {"en": 335, "sa": 1.5, "su": 5.0, "so": 0.3, "pe": 20, "fi": 6.0, "fr": 80}], "lam": 57.5}}, "raisons": {"Poids": "Le sel pèse le plus (20 %) : l'excès de sel est un enjeu majeur de santé publique. Graisses saturées, sucres, fibres et fruits/légumes : 15 % chacun. Énergie et protéines : 10 % (l'énergie est déjà reflétée par les autres critères). Les critères à limiter pèsent 60 %, les critères favorables 40 %.", "Seuil lambda": "On veut une majorité forte : aucun critère seul (20 % au plus) ne peut décider. 57,5 % revient à exiger 60 % du poids, sans cas limite.", "Sel": "b5 = 0,3 g (allégation européenne « faible en sodium ») ; b2 = 1,5 g (seuil rouge britannique) ; b4 et b3 en interpolant.", "Graisses saturées": "b5 = 1,5 g (« faible en graisses saturées ») ; b2 = 5 g (seuil rouge britannique).", "Sucres": "b5 = 5 g (« faible en sucres ») ; b2 = 22,5 g (seuil rouge britannique) ; b4 et b3 en interpolant.", "Énergie": "b3 = 940 kJ et b2 = 1150 kJ : fourchette « aliment très énergétique » du Code européen contre le cancer ; b4 = 670 et b5 = 335 kJ reprennent des paliers du Nutri-Score.", "Protéines": "En % de l'énergie : b5 = 20 % (« riche en protéines »), b4 = 12 % (« source de protéines »), b3 = 8 % et b2 = 4 %.", "Fibres": "b5 = 6 g (« riche en fibres »), b4 = 3 g (« source de fibres »), b3 et b2 : on divise par 2.", "Fruits/légumes": "b5 = 80 %, b4 = 60 %, b3 = 40 % : paliers du Nutri-Score ; b2 = 20 %."}, "noms_modeles": {"m7": "7_profils_appris_70", "m3": "3_profils_appris_60"}};
+</script>
+
+<script>
+/* =====================================================================================
+   PARTIE A : LE MOTEUR DE CALCUL
+   (c'est exactement la même logique que nutriscore.py et mrsort.py)
+   ===================================================================================== */
+// --- A1. Nutri-Score ---------------------------------------------------------------
+var SEUILS = {
+  energie:  [335,670,1005,1340,1675,2010,2345,2680,3015,3350],
+  gras:     [1,2,3,4,5,6,7,8,9,10],
+  sucres:   [3.4,6.8,10,14,17,20,24,27,31,34,37,41,44,48,51],
+  sel:      [0.2,0.4,0.6,0.8,1.0,1.2,1.4,1.6,1.8,2.0,2.2,2.4,2.6,2.8,3.0,3.2,3.4,3.6,3.8,4.0],
+  proteines:[2.4,4.8,7.2,9.6,12,14,17],
+  fibres:   [3.0,4.1,5.2,6.3,7.4]
+};
+// Une valeur gagne 1 point par seuil dépassé
+function compterPoints(valeur, seuils){
+  var n = 0;
+  for (var i = 0; i < seuils.length; i++){ if (valeur > seuils[i]) n++; }
+  return n;
+}
+function pointsFruits(pct){ return pct > 80 ? 5 : pct > 60 ? 2 : pct > 40 ? 1 : 0; }
+function lettreDepuisScore(score){
+  return score <= 0 ? "A" : score <= 2 ? "B" : score <= 10 ? "C" : score <= 18 ? "D" : "E";
+}
+function calculerNutriscore(v){
+  var p = {
+    energie: compterPoints(v.energie, SEUILS.energie), gras: compterPoints(v.gras, SEUILS.gras),
+    sucres: compterPoints(v.sucres, SEUILS.sucres),    sel: compterPoints(v.sel, SEUILS.sel),
+    proteines: compterPoints(v.proteines, SEUILS.proteines), fibres: compterPoints(v.fibres, SEUILS.fibres),
+    fruits: pointsFruits(v.fruits)
+  };
+  var N = p.energie + p.gras + p.sucres + p.sel;
+  var P = p.fibres + p.fruits;
+  var proteinesComptees = !(N >= 11 && v.fruits <= 80);
+  if (proteinesComptees) P += p.proteines;
+  var score = N - P;
+  return {points: p, N: N, P: P, proteinesComptees: proteinesComptees, score: score, lettre: lettreDepuisScore(score)};
+}
+
+// --- A2. MR-Sort -------------------------------------------------------------------
+var CLASSES = ["E","D","C","B","A"];            // C1 ... C5
+// Le produit est-il au moins aussi bon que le profil sur ce critère ?
+function auMoinsAussiBon(valeur, profil, sens){ return sens === "min" ? valeur <= profil : valeur >= profil; }
+// Somme des poids des critères où le produit est au moins aussi bon que le profil
+function concordance(valeurs, profil, modele){
+  var total = 0;
+  modele.criteres.forEach(function(c){
+    if (auMoinsAussiBon(valeurs[c.code], profil[c.code], c.sens)) total += modele.poids[c.code];
+  });
+  return total;
+}
+// On teste b5, puis b4, b3, b2 : le premier profil franchi donne la classe
+function affecter(valeurs, modele){
+  for (var i = 3; i >= 0; i--){
+    if (concordance(valeurs, modele.profils[i], modele) >= modele.lam) return CLASSES[i + 1];
+  }
+  return "E";
+}
+// Les valeurs utilisées par chaque modèle à partir des 7 champs saisis
+function valeursDuModele(nomModele, s){
+  var sodiumMg = s.sel * 400;                      // sel (g) -> sodium (mg) : x 1000 / 2,5
+  var v = {en: s.energie, sa: s.gras, su: s.sucres, pr: s.proteines, fi: s.fibres, fr: s.fruits};
+  v.so = (nomModele === "super") ? s.sel : sodiumMg;
+  v.pe = s.energie > 0 ? s.proteines * 17 / s.energie * 100 : 0;      // protéines en % de l'énergie
+  return v;
+}
+/* FIN DU MOTEUR */
+
+/* =====================================================================================
+   PARTIE B : L'AFFICHAGE
+   ===================================================================================== */
+var COULEURS = {A:"#038141", B:"#85BB2F", C:"#FECB02", D:"#EE8100", E:"#E63E11"};
+var CHAMPS = [
+  {cle:"energie",   nom:"Énergie",           unite:"kJ",  pas:1},
+  {cle:"gras",      nom:"Graisses saturées", unite:"g",   pas:0.1},
+  {cle:"sucres",    nom:"Sucres",            unite:"g",   pas:0.1},
+  {cle:"sel",       nom:"Sel",               unite:"g",   pas:0.01},
+  {cle:"proteines", nom:"Protéines",         unite:"g",   pas:0.1},
+  {cle:"fibres",    nom:"Fibres",            unite:"g",   pas:0.1},
+  {cle:"fruits",    nom:"Fruits, légumes, légumineuses, noix", unite:"%", pas:1}
+];
+var MODELES = [
+  {id:"nutri", titre:"Nutri-Score", sous:"L'algorithme officiel (mars 2025)", prime:""},
+  {id:"m7", titre:"MR-Sort · 7 critères", sous:"Approximation du Nutri-Score avec les 7 critères", prime:"'"},
+  {id:"m3", titre:"MR-Sort · 3 critères", sous:"Énergie, sodium, fruits et légumes seulement", prime:"'"},
+  {id:"super", titre:"SuperNutri-Score", sous:"Notre propre modèle MR-Sort, avec ses choix justifiés", prime:"'"}
+];
+// Copie de travail des paramètres (modifiables dans l'interface)
+var etat = {valeurs: {}, params: JSON.parse(JSON.stringify(DONNEES.modeles))};
+function $(id){ return document.getElementById(id); }
+function arrondi(x, n){ var f = Math.pow(10, n); return Math.round(x * f) / f; }
+function nombre(x){ return String(arrondi(x, 3)).replace(".", ","); }
+
+// ----- Zone 1 : champs et liste de produits -----
+function construireZoneAliment(){
+  var sel = $("choix-produit");
+  sel.innerHTML = '<option value="-1">— Saisie libre : tapez vos propres valeurs —</option>';
+  DONNEES.produits.forEach(function(p, i){
+    var o = document.createElement("option");
+    o.value = i; o.textContent = p.nom + (p.marque ? " · " + p.marque : "") + "  [" + p.label + "]";
+    sel.appendChild(o);
+  });
+  sel.addEventListener("change", function(){
+    if (sel.value >= 0) chargerProduit(DONNEES.produits[sel.value]);
+  });
+  var zone = $("champs");
+  CHAMPS.forEach(function(c){
+    var d = document.createElement("div"); d.className = "champ";
+    d.innerHTML = '<label for="ch-' + c.cle + '">' + c.nom + ' (' + c.unite + ')</label>' +
+                  '<input type="number" min="0" step="' + c.pas + '" id="ch-' + c.cle + '">';
+    zone.appendChild(d);
+    d.querySelector("input").addEventListener("input", function(){ sel.value = -1; lireChamps(); calculer(); });
+  });
+  document.querySelectorAll(".bouton-lettre").forEach(function(b){
+    b.addEventListener("click", function(){
+      var p = DONNEES.produits.filter(function(x){ return x.label === b.dataset.lettre; })[0];
+      sel.value = DONNEES.produits.indexOf(p); chargerProduit(p);
+    });
+  });
+}
+function chargerProduit(p){
+  CHAMPS.forEach(function(c){ $("ch-" + c.cle).value = p[c.cle]; });
+  lireChamps(); calculer();
+}
+function lireChamps(){
+  CHAMPS.forEach(function(c){
+    var x = parseFloat($("ch-" + c.cle).value);
+    etat.valeurs[c.cle] = isNaN(x) || x < 0 ? 0 : x;
+  });
+  $("note-sodium").textContent = "Sodium calculé automatiquement : " + nombre(etat.valeurs.sel * 400) +
+    " mg pour 100 g (sodium = sel × 1000 ÷ 2,5). Les modèles MR-Sort à 7 et 3 critères utilisent le sodium.";
+}
+
+// ----- Zone 2 : les quatre cartes de résultat -----
+function construireCartes(){
+  var zone = $("resultats");
+  MODELES.forEach(function(m){
+    var d = document.createElement("div"); d.className = "resultat"; d.id = "carte-" + m.id;
+    d.innerHTML = '<h3>' + m.titre + '</h3><p class="sous">' + m.sous + '</p><div class="echelle"></div><div class="detail-carte"></div>';
+    var ech = d.querySelector(".echelle");
+    ["A","B","C","D","E"].forEach(function(l){
+      var c = document.createElement("div"); c.style.background = COULEURS[l]; c.dataset.l = l;
+      c.textContent = l + m.prime; if (l === "C") c.style.color = "#11273A";
+      ech.appendChild(c);
+    });
+    zone.appendChild(d);
+  });
+}
+function afficherCarte(id, lettre, detail){
+  var carte = $("carte-" + id);
+  carte.style.setProperty("--couleur", COULEURS[lettre]);
+  carte.querySelectorAll(".echelle div").forEach(function(c){ c.classList.toggle("actif", c.dataset.l === lettre); });
+  carte.querySelector(".detail-carte").innerHTML = detail;
+}
+
+// ----- Zone 3 : onglets -----
+function construireOnglets(){
+  var zone = $("onglets");
+  MODELES.forEach(function(m, i){
+    var b = document.createElement("button"); b.className = "onglet"; b.textContent = m.titre; b.dataset.id = m.id;
+    b.addEventListener("click", function(){ ouvrirOnglet(m.id); });
+    zone.appendChild(b);
+  });
+  ouvrirOnglet("nutri");
+}
+function ouvrirOnglet(id){
+  document.querySelectorAll(".onglet").forEach(function(b){ b.classList.toggle("actif", b.dataset.id === id); });
+  ["nutri","m7","m3","super"].forEach(function(x){ $("panneau-" + x).classList.toggle("actif", x === id); });
+}
+
+// ----- Onglet Nutri-Score : tableau des points -----
+function construirePanneauNutri(){
+  $("panneau-nutri").innerHTML =
+    '<p class="intro">Chaque nutriment gagne des points. <b>N</b> = points des nutriments à limiter, <b>P</b> = points des nutriments favorables. ' +
+    'Le score est <b>N − P</b> : plus il est petit, meilleur est l\'aliment.</p>' +
+    '<div class="defilant"><table><thead><tr><th>Nutriment</th><th class="num">Valeur</th><th>Points</th><th class="num">Obtenus</th><th class="num">Maximum</th></tr></thead>' +
+    '<tbody id="corps-nutri"></tbody></table></div><div class="puces" id="puces-nutri"></div><div class="verdict" id="verdict-nutri"></div>';
+}
+function majPanneauNutri(r){
+  var lignes = [
+    ["Énergie", "energie", "kJ", 10, "N"], ["Graisses saturées", "gras", "g", 10, "N"],
+    ["Sucres", "sucres", "g", 15, "N"], ["Sel", "sel", "g", 20, "N"],
+    ["Protéines", "proteines", "g", 7, "P"], ["Fibres", "fibres", "g", 5, "P"],
+    ["Fruits, légumes, légumineuses, noix", "fruits", "%", 5, "P"]
+  ];
+  var html = "";
+  lignes.forEach(function(l){
+    var pts = r.points[l[1]], couleur = l[4] === "N" ? "#E8704F" : "#2E9E6B";
+    var barre = '<div class="barre"><i style="width:' + (100 * pts / l[3]) + '%;background:' + couleur + '"></i></div>';
+    var note = (l[1] === "proteines" && !r.proteinesComptees) ? ' <span class="non">(non compté)</span>' : "";
+    html += "<tr><td>" + l[0] + (l[4] === "N" ? ' <small style="color:#C4452E">à limiter</small>' : ' <small style="color:#2E9E6B">favorable</small>') +
+            "</td><td class='num'>" + nombre(etat.valeurs[l[1]]) + " " + l[2] + "</td><td>" + barre + "</td><td class='num'><b>" + pts +
+            "</b>" + note + "</td><td class='num'>" + l[3] + "</td></tr>";
+  });
+  $("corps-nutri").innerHTML = html;
+  $("puces-nutri").innerHTML =
+    '<div class="puce">N (à limiter)<b style="color:#C4452E">' + r.N + '</b></div>' +
+    '<div class="puce">P (favorable)<b style="color:#2E9E6B">' + r.P + '</b></div>' +
+    '<div class="puce">Score N − P<b>' + r.score + '</b></div>';
+  var regle = r.N >= 11 && etat.valeurs.fruits <= 80
+    ? "Comme N ≥ 11 et que les fruits/légumes ne dépassent pas 80 %, les points de protéines ne sont pas comptés."
+    : "Les points de protéines sont comptés.";
+  $("verdict-nutri").innerHTML = "<b>" + r.N + " − " + r.P + " = " + r.score + "</b> → lettre <b>" + r.lettre + "</b>. " + regle +
+    " <br><small>A : score ≤ 0 · B : 1 à 2 · C : 3 à 10 · D : 11 à 18 · E : 19 et plus</small>";
+}
+
+// ----- Onglets MR-Sort (7 critères, 3 critères, SuperNutri-Score) -----
+function construirePanneauMR(id){
+  var mod = etat.params[id];
+  var entetes = '<th>Critère</th><th class="num">Poids (%)</th><th class="num">b5 (A\'/B\')</th><th class="num">b4 (B\'/C\')</th><th class="num">b3 (C\'/D\')</th><th class="num">b2 (D\'/E\')</th>';
+  var lignes = "";
+  mod.criteres.forEach(function(c){
+    lignes += "<tr><td>" + c.nom + ' <small style="color:#5F7285">' + c.unite + (c.sens === "min" ? " · à minimiser" : " · à maximiser") + "</small></td>" +
+      '<td class="num"><input type="number" step="1" min="0" data-m="' + id + '" data-type="poids" data-c="' + c.code + '"></td>';
+    [3,2,1,0].forEach(function(i){
+      lignes += '<td class="num"><input type="number" step="any" data-m="' + id + '" data-type="profil" data-i="' + i + '" data-c="' + c.code + '"></td>';
+    });
+    lignes += "</tr>";
+  });
+  var texteIntro = id === "super"
+    ? "Notre propre modèle. Un produit franchit un profil s'il est au moins aussi bon que lui sur des critères qui pèsent <b>au moins λ %</b> du total."
+    : "Un produit franchit un profil s'il est au moins aussi bon que lui sur des critères qui pèsent <b>au moins λ %</b> du total. " +
+      "On teste b5, puis b4, b3 et b2 : le premier profil franchi donne la classe.";
+  var raisons = "";
+  if (id === "super"){
+    raisons = '<details><summary>Pourquoi ces poids et ces profils ?</summary>';
+    Object.keys(DONNEES.raisons).forEach(function(k){ raisons += "<p><b>" + k + " :</b> " + DONNEES.raisons[k] + "</p>"; });
+    raisons += "</details>";
+  }
+  $("panneau-" + id).innerHTML =
+    '<p class="intro">' + texteIntro + ' Vous pouvez <b>modifier les poids, les profils et λ</b> : les résultats se recalculent aussitôt.</p>' +
+    '<div class="barre-outils"><label class="lambda">λ (seuil) = <input type="number" step="any" min="50" max="100" id="lam-' + id + '"> %</label>' +
+    '<span class="somme" id="somme-' + id + '"></span><button class="reinit" data-m="' + id + '">Remettre les valeurs du projet</button></div>' +
+    '<div class="defilant"><table><thead><tr>' + entetes + '</tr></thead><tbody>' + lignes + '</tbody></table></div>' +
+    '<h3 style="margin:22px 0 8px;font-size:15px">Le calcul pour votre aliment</h3>' +
+    '<div class="defilant"><table id="calc-' + id + '"></table></div><div class="verdict" id="verdict-' + id + '"></div>' + raisons;
+  remplirParametres(id);
+  $("panneau-" + id).querySelectorAll("input[data-m]").forEach(function(inp){
+    inp.addEventListener("input", function(){ lireParametres(id); calculer(); });
+  });
+  $("lam-" + id).addEventListener("input", function(){ lireParametres(id); calculer(); });
+  $("panneau-" + id).querySelector(".reinit").addEventListener("click", function(){
+    etat.params[id] = JSON.parse(JSON.stringify(DONNEES.modeles[id])); remplirParametres(id); calculer();
+  });
+}
+function remplirParametres(id){
+  var mod = etat.params[id];
+  $("lam-" + id).value = mod.lam;
+  $("panneau-" + id).querySelectorAll("input[data-m]").forEach(function(inp){
+    if (inp.dataset.type === "poids") inp.value = mod.poids[inp.dataset.c];
+    else inp.value = mod.profils[inp.dataset.i][inp.dataset.c];
+  });
+}
+function lireParametres(id){
+  var mod = etat.params[id];
+  var l = parseFloat($("lam-" + id).value); mod.lam = isNaN(l) ? 0 : l;
+  $("panneau-" + id).querySelectorAll("input[data-m]").forEach(function(inp){
+    var x = parseFloat(inp.value); if (isNaN(x)) x = 0;
+    if (inp.dataset.type === "poids") mod.poids[inp.dataset.c] = x;
+    else mod.profils[inp.dataset.i][inp.dataset.c] = x;
+  });
+}
+function majPanneauMR(id){
+  var mod = etat.params[id];
+  var valeurs = valeursDuModele(id, etat.valeurs);
+  // somme des poids
+  var somme = 0; mod.criteres.forEach(function(c){ somme += mod.poids[c.code]; });
+  var s = $("somme-" + id);
+  s.innerHTML = "Somme des poids : " + nombre(somme) + " %" + (Math.abs(somme - 100) > 0.001 ? ' <span class="alerte">⚠ elle devrait faire 100</span>' : " ✓");
+  // tableau « ✓ / ✗ »
+  var html = "<thead><tr><th>Critère</th><th class='num'>Votre valeur</th><th class='num'>Poids</th>" +
+             "<th>≥ b5 ?</th><th>≥ b4 ?</th><th>≥ b3 ?</th><th>≥ b2 ?</th></tr></thead><tbody>";
+  mod.criteres.forEach(function(c){
+    html += "<tr><td>" + c.nom + "</td><td class='num'>" + nombre(valeurs[c.code]) + " " + c.unite + "</td><td class='num'>" + nombre(mod.poids[c.code]) + " %</td>";
+    [3,2,1,0].forEach(function(i){
+      var ok = auMoinsAussiBon(valeurs[c.code], mod.profils[i][c.code], c.sens);
+      html += "<td class='" + (ok ? "case-oui" : "case-non") + "'><span class='" + (ok ? "oui" : "non") + "'>" + (ok ? "✓ oui" : "✗ non") + "</span></td>";
+    });
+    html += "</tr>";
+  });
+  html += "<tr><td><b>Somme des poids des ✓</b></td><td></td><td></td>";
+  var franchis = [];
+  [3,2,1,0].forEach(function(i){
+    var total = concordance(valeurs, mod.profils[i], mod);
+    var passe = total >= mod.lam; franchis.push(passe);
+    html += "<td><b class='" + (passe ? "oui" : "non") + "'>" + nombre(total) + " %</b> " + (passe ? "≥" : "<") + " " + nombre(mod.lam) + "</td>";
+  });
+  html += "</tr></tbody>";
+  $("calc-" + id).innerHTML = html;
+  var lettre = affecter(valeurs, mod);
+  var noms = ["b5","b4","b3","b2"], phrase;
+  var premier = franchis.indexOf(true);
+  if (premier === -1) phrase = "Aucun profil n'est franchi : la classe est la plus basse.";
+  else phrase = "Le premier profil franchi est <b>" + noms[premier] + "</b> (on teste d'abord b5, puis b4, b3, b2).";
+  $("verdict-" + id).innerHTML = phrase + " → classe <b>" + lettre + "'</b>.";
+  return lettre;
+}
+
+// ----- Le calcul général : appelé à chaque changement -----
+function calculer(){
+  var r = calculerNutriscore(etat.valeurs);
+  afficherCarte("nutri", r.lettre, "Score <b>" + r.score + "</b> (N " + r.N + " − P " + r.P + ")");
+  majPanneauNutri(r);
+  ["m7","m3","super"].forEach(function(id){
+    var lettre = majPanneauMR(id);
+    var detail = "Classe <b>" + lettre + "'</b> · λ = " + nombre(etat.params[id].lam) + " %";
+    afficherCarte(id, lettre, detail);
+  });
+}
+
+// ----- Démarrage -----
+construireCartes();
+construireZoneAliment();
+construireOnglets();
+construirePanneauNutri();
+["m7","m3","super"].forEach(construirePanneauMR);
+$("nb-produits").textContent = DONNEES.produits.length;
+$("choix-produit").value = 0;
+chargerProduit(DONNEES.produits[0]);
+</script>
+</body>
+</html>

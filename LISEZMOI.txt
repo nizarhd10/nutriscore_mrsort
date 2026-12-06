@@ -1,0 +1,69 @@
+PROJET : Nutri-Score, MR-Sort et SuperNutri-Score
+M2 MIAGE - Université Paris Dauphine-PSL - Transparence des algorithmes pour la décision
+==========================================================================================
+
+CONTENU DU DOSSIER
+------------------
+  donnees/base_produits.xlsx      La base : 147 plats préparés d'Open Food Facts
+                                  (feuilles : Base_complete, Base_initiale (188), Plats_exclus (41), Notes)
+  code/nutriscore.py              PARTIE 1 : l'algorithme du Nutri-Score + vérification sur la base
+  code/mrsort.py                  PARTIE 2 : MR-Sort à 7 et 3 critères, MRSort_sept, MRSort_trois, apprentissage
+  code/existence.py               PARTIE 2 : existe-t-il un MR-Sort qui reproduit EXACTEMENT le Nutri-Score ?
+  code/supernutriscore.py         PARTIE 2 : notre modèle, sensibilité des poids et des profils, test autre base
+  code/validation_croisee.py      Initiative en plus : le modèle appris marche-t-il sur des plats jamais vus ?
+  code/construire_interface.py    Fabrique la page web
+  code/lancer_tout.py             Lance tout le projet en une commande
+  code/tester.py                  Tests rapides
+  interface/interface_nutriscore.html   L'INTERFACE : double-cliquer dessus (aucune installation)
+  resultats/                      Tous les fichiers Excel produits
+
+POUR LANCER (dans un terminal, depuis le dossier code/)
+--------------------------------------------------------
+  1. Une seule fois :       pip install -r requirements.txt
+  2. Tests rapides :        python tester.py
+  3. Tout relancer :        python lancer_tout.py                   (quelques minutes, le test d'existence est le plus long)
+     Sans ce test :         python lancer_tout.py --sans-existence  (~1 min)
+     Tout réapprendre :     python lancer_tout.py --apprendre 240   (~15 min en plus)
+  4. Interface seule :      double-clic sur interface/interface_nutriscore.html
+
+  Si pip affiche une erreur au sujet de pulp : pip install pulp==2.9.0
+
+LES CHOIX IMPORTANTS
+--------------------
+  - Base : 188 plats collectés ; 32 retirés (donnée manquante) ; 9 retirés car notre calcul du
+    Nutri-Score ne retrouve pas le score d'Open Food Facts. Reste 147 plats (20 A, 20 B, 45 C, 39 D, 23 E).
+    Les 41 plats retirés sont dans la feuille Plats_exclus, avec la raison.
+  - Les poids sont des pourcentages entiers (somme = 100) et lambda est en % (60 ou 70).
+  - Poids fixés = proportionnels aux points maximum du Nutri-Score (énergie 10, gras saturés 10,
+    sucres 15, sel 20, protéines 7, fibres 5, fruits 5). Profils fixés = milieu des médianes de deux classes voisines.
+  - L'apprentissage utilise un programme linéaire en nombres entiers (bibliothèque pulp, solveur HiGHS).
+
+RÉSULTATS PRINCIPAUX (sur les 147 plats)
+----------------------------------------
+  Partie 1  : 147 / 147 scores et lettres identiques à Open Food Facts.
+  MR-Sort 7 critères : meilleur modèle = poids fixés, profils appris, lambda = 0,7
+              -> 128 / 147 plats bien classés (87,1 %), 99,3 % à une classe près.
+  MR-Sort 3 critères : meilleur modèle = poids fixés, profils appris, lambda = 0,6
+              -> 115 / 147 plats bien classés (78,2 %), 99,3 % à une classe près.
+  Modèle exact ? NON dans les deux cas.
+     - 7 critères : aucune paire contradictoire, mais le solveur prouve qu'aucun MR-Sort ne sépare
+       "A ou B" des autres classes, ni "E" des autres (voir resultats/existence_modele_exact.xlsx).
+     - 3 critères : 56 paires de plats contradictoires (un plat meilleur partout mais classé plus bas).
+       Un MR-Sort à 3 critères reproduit au mieux 131 plats sur 147 (89,1 %).
+  SuperNutri-Score : 54,4 % de lettres identiques au Nutri-Score, 97,3 % à une classe près.
+     Il est volontairement différent : c'est notre modèle, justifié (voir resultats/SuperNutriScore.xlsx).
+     Sensibilité : changer les poids de +-5 % ne change aucun produit ; de +-10 % en moyenne 0,3 % des produits ;
+     décaler les profils de +-5 % change 3 à 16 % des produits ; déplacer d'un seul coup 5 points de poids
+     d'un critère change 3 à 29 % des produits selon le critère (resultats/SuperNutriScore_sensibilite.xlsx).
+     Le modèle est donc stable pour de petites variations, mais sensible aux gros changements de poids.
+
+NON FAIT (à compléter si besoin)
+--------------------------------
+  - Test du SuperNutri-Score sur la base d'un autre groupe : la fonction supernutriscore.tester_autre_base()
+    est prête ; il faut le fichier Excel de l'autre groupe (mêmes colonnes que notre base).
+  - Validation croisée : python validation_croisee.py (lente, plus de 30 minutes).
+
+RAPPEL (sujet, section 4)
+-------------------------
+  Si une IA générative a servi, il faut le mentionner dans le rapport, avant l'introduction :
+  laquelle, et pour quelles parties. Chaque membre du groupe doit pouvoir expliquer le code.

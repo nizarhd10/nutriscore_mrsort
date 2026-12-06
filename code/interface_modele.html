@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutri-Score, MR-Sort et SuperNutri-Score</title>
+<!--
+  INTERFACE DU PROJET  (un seul fichier, aucune installation, aucune bibliothèque)
+  ---------------------------------------------------------------------------------
+  Ce fichier est CRÉÉ par code/construire_interface.py : il remplace le repère DONNEES
+  (dans la balise script plus bas) par les produits de la base et les paramètres des modèles. Ne modifiez pas le fichier
+  interface_nutriscore.html à la main : modifiez interface_modele.html puis relancez
+  construire_interface.py.
+
+  Organisation :
+    1. CSS        : les couleurs et la mise en page
+    2. HTML       : les 3 grandes zones (aliment, résultats, explications)
+    3. JavaScript : le calcul (même logique que les fichiers Python) puis l'affichage
+-->
+<style>
+  :root{
+    --encre:#11273A; --gris:#5F7285; --trait:#E1E7EC; --fond:#F4F7F9; --blanc:#FFFFFF;
+    --accent:#008D7E; --accent-clair:#E3F4F1; --rouge:#C4452E; --rouge-clair:#FDECE8;
+    --A:#038141; --B:#85BB2F; --C:#FECB02; --D:#EE8100; --E:#E63E11;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif;color:var(--encre);
+       background:radial-gradient(1200px 500px at 15% -10%,#DDF1EC 0,transparent 60%),
+                  radial-gradient(900px 500px at 100% 0,#E8EFFA 0,transparent 55%),var(--fond);
+       line-height:1.45}
+  .page{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;align-items:center;gap:16px;margin-bottom:26px}
+  .logo{display:flex;gap:4px;align-items:flex-end}
+  .logo span{width:16px;border-radius:5px}
+  h1{font-size:28px;margin:0;letter-spacing:-.4px}
+  header p{margin:2px 0 0;color:var(--gris);font-size:14px}
+  h2{font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent);margin:34px 0 12px}
+  .carte{background:var(--blanc);border:1px solid var(--trait);border-radius:18px;padding:22px;
+         box-shadow:0 6px 24px rgba(17,39,58,.06)}
+
+  /* ---- 1. aliment ---- */
+  .ligne-choix{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+  select,input[type=number]{font:inherit;color:var(--encre);border:1px solid var(--trait);border-radius:10px;
+        padding:9px 11px;background:#fff;outline:none;transition:border-color .15s, box-shadow .15s}
+  select:focus,input[type=number]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-clair)}
+  select{min-width:300px;flex:1}
+  .exemples{display:flex;gap:8px;align-items:center;color:var(--gris);font-size:13px}
+  .bouton-lettre{width:34px;height:34px;border:0;border-radius:10px;color:#fff;font-weight:700;font-size:15px;cursor:pointer;
+        transition:transform .12s}
+  .bouton-lettre:hover{transform:translateY(-2px)}
+  .champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+  .champ label{display:block;font-size:12px;color:var(--gris);margin-bottom:5px;font-weight:600}
+  .champ input{width:100%}
+  .champ small{display:block;color:var(--gris);font-size:11px;margin-top:3px}
+  .note{margin:14px 0 0;font-size:12.5px;color:var(--gris)}
+
+  /* ---- 2. résultats ---- */
+  .resultats{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+  .resultat{background:var(--blanc);border:1px solid var(--trait);border-radius:18px;padding:20px 20px 18px;
+            box-shadow:0 6px 24px rgba(17,39,58,.06);position:relative;overflow:hidden}
+  .resultat::before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--couleur,#ccc);transition:background .25s}
+  .resultat h3{margin:4px 0 2px;font-size:15px}
+  .resultat .sous{color:var(--gris);font-size:12.5px;margin:0 0 14px;min-height:34px}
+  .echelle{display:flex;gap:5px;align-items:center;justify-content:center;height:78px}
+  .echelle div{width:40px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+        color:#fff;font-weight:700;font-size:18px;opacity:.38;transition:all .25s ease}
+  .echelle div.actif{width:62px;height:72px;font-size:34px;opacity:1;box-shadow:0 8px 18px rgba(17,39,58,.25);
+        transform:translateY(-2px)}
+  .detail-carte{text-align:center;margin-top:10px;font-size:13px;color:var(--gris);min-height:20px}
+  .detail-carte b{color:var(--encre)}
+
+  /* ---- 3. explications ---- */
+  .onglets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .onglet{border:1px solid var(--trait);background:#fff;border-radius:999px;padding:9px 18px;font:inherit;
+          font-weight:600;color:var(--gris);cursor:pointer;transition:all .15s}
+  .onglet:hover{border-color:var(--accent);color:var(--accent)}
+  .onglet.actif{background:var(--encre);color:#fff;border-color:var(--encre)}
+  .panneau{display:none}.panneau.actif{display:block}
+  .intro{color:var(--gris);font-size:14px;margin:0 0 14px}
+  table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--gris);text-align:left;
+     padding:8px 10px;border-bottom:2px solid var(--trait);white-space:nowrap}
+  td{padding:8px 10px;border-bottom:1px solid var(--trait);vertical-align:middle}
+  td.num,th.num{text-align:right}
+  td input[type=number]{width:92px;padding:6px 8px;text-align:right}
+  .defilant{overflow-x:auto}
+  .oui{color:var(--A);font-weight:700}.non{color:var(--rouge);font-weight:700}
+  .case-oui{background:#E6F5EC}.case-non{background:var(--rouge-clair)}
+  .barre{height:9px;border-radius:9px;background:var(--trait);overflow:hidden;min-width:110px}
+  .barre i{display:block;height:100%;border-radius:9px;transition:width .25s}
+  .puces{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .puce{border-radius:12px;padding:10px 14px;background:var(--fond);font-size:13px}
+  .puce b{display:block;font-size:20px}
+  .verdict{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--accent-clair);font-size:14.5px}
+  .barre-outils{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 0}
+  .lambda{display:flex;align-items:center;gap:8px;font-weight:600}
+  .reinit{border:1px solid var(--trait);background:#fff;border-radius:10px;padding:8px 14px;font:inherit;
+          cursor:pointer;color:var(--encre)}
+  .reinit:hover{border-color:var(--accent);color:var(--accent)}
+  .somme{font-size:13px;font-weight:600}
+  .alerte{color:var(--rouge)}
+  details{margin-top:16px;border:1px solid var(--trait);border-radius:12px;padding:10px 14px}
+  summary{cursor:pointer;font-weight:600}
+  details p{margin:8px 0;font-size:13.5px;color:var(--gris)}
+  footer{margin-top:40px;color:var(--gris);font-size:12.5px;text-align:center}
+  @media (max-width:640px){h1{font-size:22px}.echelle div{width:34px}.echelle div.actif{width:54px}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="logo"><span style="height:18px;background:var(--A)"></span><span style="height:26px;background:var(--B)"></span>
+      <span style="height:34px;background:var(--C)"></span><span style="height:26px;background:var(--D)"></span>
+      <span style="height:18px;background:var(--E)"></span></div>
+    <div>
+      <h1>Nutri-Score, MR-Sort et SuperNutri-Score</h1>
+      <p>Projet « Transparence des algorithmes pour la décision » · M2 MIAGE · Université Paris Dauphine-PSL</p>
+    </div>
+  </header>
+
+  <!-- ===================== 1. L'ALIMENT ===================== -->
+  <h2>1 · Votre aliment (valeurs pour 100 g)</h2>
+  <div class="carte">
+    <div class="ligne-choix">
+      <select id="choix-produit" aria-label="Choisir un produit de la base"></select>
+      <div class="exemples">Exemples :
+        <button class="bouton-lettre" style="background:var(--A)" data-lettre="A">A</button>
+        <button class="bouton-lettre" style="background:var(--B)" data-lettre="B">B</button>
+        <button class="bouton-lettre" style="background:var(--C);color:#11273A" data-lettre="C">C</button>
+        <button class="bouton-lettre" style="background:var(--D)" data-lettre="D">D</button>
+        <button class="bouton-lettre" style="background:var(--E)" data-lettre="E">E</button>
+      </div>
+    </div>
+    <div class="champs" id="champs"></div>
+    <p class="note" id="note-sodium"></p>
+  </div>
+
+  <!-- ===================== 2. LES RÉSULTATS ===================== -->
+  <h2>2 · Ce que disent les quatre modèles</h2>
+  <div class="resultats" id="resultats"></div>
+
+  <!-- ===================== 3. LES EXPLICATIONS ===================== -->
+  <h2>3 · Comprendre le calcul (et changer les paramètres)</h2>
+  <div class="onglets" id="onglets"></div>
+  <div class="carte">
+    <div class="panneau" id="panneau-nutri"></div>
+    <div class="panneau" id="panneau-m7"></div>
+    <div class="panneau" id="panneau-m3"></div>
+    <div class="panneau" id="panneau-super"></div>
+  </div>
+
+  <footer>Base : <span id="nb-produits"></span> plats préparés d'Open Food Facts · Nutri-Score version mars 2025 ·
+    tout le calcul se fait dans votre navigateur.</footer>
+</div>
+
+<script>
+/*DONNEES*/
+</script>
+
+<script>
+/* =====================================================================================
+   PARTIE A : LE MOTEUR DE CALCUL
+   (c'est exactement la même logique que nutriscore.py et mrsort.py)
+   ===================================================================================== */
+// --- A1. Nutri-Score ---------------------------------------------------------------
+var SEUILS = {
+  energie:  [335,670,1005,1340,1675,2010,2345,2680,3015,3350],
+  gras:     [1,2,3,4,5,6,7,8,9,10],
+  sucres:   [3.4,6.8,10,14,17,20,24,27,31,34,37,41,44,48,51],
+  sel:      [0.2,0.4,0.6,0.8,1.0,1.2,1.4,1.6,1.8,2.0,2.2,2.4,2.6,2.8,3.0,3.2,3.4,3.6,3.8,4.0],
+  proteines:[2.4,4.8,7.2,9.6,12,14,17],
+  fibres:   [3.0,4.1,5.2,6.3,7.4]
+};
+// Une valeur gagne 1 point par seuil dépassé
+function compterPoints(valeur, seuils){
+  var n = 0;
+  for (var i = 0; i < seuils.length; i++){ if (valeur > seuils[i]) n++; }
+  return n;
+}
+function pointsFruits(pct){ return pct > 80 ? 5 : pct > 60 ? 2 : pct > 40 ? 1 : 0; }
+function lettreDepuisScore(score){
+  return score <= 0 ? "A" : score <= 2 ? "B" : score <= 10 ? "C" : score <= 18 ? "D" : "E";
+}
+function calculerNutriscore(v){
+  var p = {
+    energie: compterPoints(v.energie, SEUILS.energie), gras: compterPoints(v.gras, SEUILS.gras),
+    sucres: compterPoints(v.sucres, SEUILS.sucres),    sel: compterPoints(v.sel, SEUILS.sel),
+    proteines: compterPoints(v.proteines, SEUILS.proteines), fibres: compterPoints(v.fibres, SEUILS.fibres),
+    fruits: pointsFruits(v.fruits)
+  };
+  var N = p.energie + p.gras + p.sucres + p.sel;
+  var P = p.fibres + p.fruits;
+  var proteinesComptees = !(N >= 11 && v.fruits <= 80);
+  if (proteinesComptees) P += p.proteines;
+  var score = N - P;
+  return {points: p, N: N, P: P, proteinesComptees: proteinesComptees, score: score, lettre: lettreDepuisScore(score)};
+}
+
+// --- A2. MR-Sort -------------------------------------------------------------------
+var CLASSES = ["E","D","C","B","A"];            // C1 ... C5
+// Le produit est-il au moins aussi bon que le profil sur ce critère ?
+function auMoinsAussiBon(valeur, profil, sens){ return sens === "min" ? valeur <= profil : valeur >= profil; }
+// Somme des poids des critères où le produit est au moins aussi bon que le profil
+function concordance(valeurs, profil, modele){
+  var total = 0;
+  modele.criteres.forEach(function(c){
+    if (auMoinsAussiBon(valeurs[c.code], profil[c.code], c.sens)) total += modele.poids[c.code];
+  });
+  return total;
+}
+// On teste b5, puis b4, b3, b2 : le premier profil franchi donne la classe
+function affecter(valeurs, modele){
+  for (var i = 3; i >= 0; i--){
+    if (concordance(valeurs, modele.profils[i], modele) >= modele.lam) return CLASSES[i + 1];
+  }
+  return "E";
+}
+// Les valeurs utilisées par chaque modèle à partir des 7 champs saisis
+function valeursDuModele(nomModele, s){
+  var sodiumMg = s.sel * 400;                      // sel (g) -> sodium (mg) : x 1000 / 2,5
+  var v = {en: s.energie, sa: s.gras, su: s.sucres, pr: s.proteines, fi: s.fibres, fr: s.fruits};
+  v.so = (nomModele === "super") ? s.sel : sodiumMg;
+  v.pe = s.energie > 0 ? s.proteines * 17 / s.energie * 100 : 0;      // protéines en % de l'énergie
+  return v;
+}
+/* FIN DU MOTEUR */
+
+/* =====================================================================================
+   PARTIE B : L'AFFICHAGE
+   ===================================================================================== */
+var COULEURS = {A:"#038141", B:"#85BB2F", C:"#FECB02", D:"#EE8100", E:"#E63E11"};
+var CHAMPS = [
+  {cle:"energie",   nom:"Énergie",           unite:"kJ",  pas:1},
+  {cle:"gras",      nom:"Graisses saturées", unite:"g",   pas:0.1},
+  {cle:"sucres",    nom:"Sucres",            unite:"g",   pas:0.1},
+  {cle:"sel",       nom:"Sel",               unite:"g",   pas:0.01},
+  {cle:"proteines", nom:"Protéines",         unite:"g",   pas:0.1},
+  {cle:"fibres",    nom:"Fibres",            unite:"g",   pas:0.1},
+  {cle:"fruits",    nom:"Fruits, légumes, légumineuses, noix", unite:"%", pas:1}
+];
+var MODELES = [
+  {id:"nutri", titre:"Nutri-Score", sous:"L'algorithme officiel (mars 2025)", prime:""},
+  {id:"m7", titre:"MR-Sort · 7 critères", sous:"Approximation du Nutri-Score avec les 7 critères", prime:"'"},
+  {id:"m3", titre:"MR-Sort · 3 critères", sous:"Énergie, sodium, fruits et légumes seulement", prime:"'"},
+  {id:"super", titre:"SuperNutri-Score", sous:"Notre propre modèle MR-Sort, avec ses choix justifiés", prime:"'"}
+];
+// Copie de travail des paramètres (modifiables dans l'interface)
+var etat = {valeurs: {}, params: JSON.parse(JSON.stringify(DONNEES.modeles))};
+function $(id){ return document.getElementById(id); }
+function arrondi(x, n){ var f = Math.pow(10, n); return Math.round(x * f) / f; }
+function nombre(x){ return String(arrondi(x, 3)).replace(".", ","); }
+
+// ----- Zone 1 : champs et liste de produits -----
+function construireZoneAliment(){
+  var sel = $("choix-produit");
+  sel.innerHTML = '<option value="-1">— Saisie libre : tapez vos propres valeurs —</option>';
+  DONNEES.produits.forEach(function(p, i){
+    var o = document.createElement("option");
+    o.value = i; o.textContent = p.nom + (p.marque ? " · " + p.marque : "") + "  [" + p.label + "]";
+    sel.appendChild(o);
+  });
+  sel.addEventListener("change", function(){
+    if (sel.value >= 0) chargerProduit(DONNEES.produits[sel.value]);
+  });
+  var zone = $("champs");
+  CHAMPS.forEach(function(c){
+    var d = document.createElement("div"); d.className = "champ";
+    d.innerHTML = '<label for="ch-' + c.cle + '">' + c.nom + ' (' + c.unite + ')</label>' +
+                  '<input type="number" min="0" step="' + c.pas + '" id="ch-' + c.cle + '">';
+    zone.appendChild(d);
+    d.querySelector("input").addEventListener("input", function(){ sel.value = -1; lireChamps(); calculer(); });
+  });
+  document.querySelectorAll(".bouton-lettre").forEach(function(b){
+    b.addEventListener("click", function(){
+      var p = DONNEES.produits.filter(function(x){ return x.label === b.dataset.lettre; })[0];
+      sel.value = DONNEES.produits.indexOf(p); chargerProduit(p);
+    });
+  });
+}
+function chargerProduit(p){
+  CHAMPS.forEach(function(c){ $("ch-" + c.cle).value = p[c.cle]; });
+  lireChamps(); calculer();
+}
+function lireChamps(){
+  CHAMPS.forEach(function(c){
+    var x = parseFloat($("ch-" + c.cle).value);
+    etat.valeurs[c.cle] = isNaN(x) || x < 0 ? 0 : x;
+  });
+  $("note-sodium").textContent = "Sodium calculé automatiquement : " + nombre(etat.valeurs.sel * 400) +
+    " mg pour 100 g (sodium = sel × 1000 ÷ 2,5). Les modèles MR-Sort à 7 et 3 critères utilisent le sodium.";
+}
+
+// ----- Zone 2 : les quatre cartes de résultat -----
+function construireCartes(){
+  var zone = $("resultats");
+  MODELES.forEach(function(m){
+    var d = document.createElement("div"); d.className = "resultat"; d.id = "carte-" + m.id;
+    d.innerHTML = '<h3>' + m.titre + '</h3><p class="sous">' + m.sous + '</p><div class="echelle"></div><div class="detail-carte"></div>';
+    var ech = d.querySelector(".echelle");
+    ["A","B","C","D","E"].forEach(function(l){
+      var c = document.createElement("div"); c.style.background = COULEURS[l]; c.dataset.l = l;
+      c.textContent = l + m.prime; if (l === "C") c.style.color = "#11273A";
+      ech.appendChild(c);
+    });
+    zone.appendChild(d);
+  });
+}
+function afficherCarte(id, lettre, detail){
+  var carte = $("carte-" + id);
+  carte.style.setProperty("--couleur", COULEURS[lettre]);
+  carte.querySelectorAll(".echelle div").forEach(function(c){ c.classList.toggle("actif", c.dataset.l === lettre); });
+  carte.querySelector(".detail-carte").innerHTML = detail;
+}
+
+// ----- Zone 3 : onglets -----
+function construireOnglets(){
+  var zone = $("onglets");
+  MODELES.forEach(function(m, i){
+    var b = document.createElement("button"); b.className = "onglet"; b.textContent = m.titre; b.dataset.id = m.id;
+    b.addEventListener("click", function(){ ouvrirOnglet(m.id); });
+    zone.appendChild(b);
+  });
+  ouvrirOnglet("nutri");
+}
+function ouvrirOnglet(id){
+  document.querySelectorAll(".onglet").forEach(function(b){ b.classList.toggle("actif", b.dataset.id === id); });
+  ["nutri","m7","m3","super"].forEach(function(x){ $("panneau-" + x).classList.toggle("actif", x === id); });
+}
+
+// ----- Onglet Nutri-Score : tableau des points -----
+function construirePanneauNutri(){
+  $("panneau-nutri").innerHTML =
+    '<p class="intro">Chaque nutriment gagne des points. <b>N</b> = points des nutriments à limiter, <b>P</b> = points des nutriments favorables. ' +
+    'Le score est <b>N − P</b> : plus il est petit, meilleur est l\'aliment.</p>' +
+    '<div class="defilant"><table><thead><tr><th>Nutriment</th><th class="num">Valeur</th><th>Points</th><th class="num">Obtenus</th><th class="num">Maximum</th></tr></thead>' +
+    '<tbody id="corps-nutri"></tbody></table></div><div class="puces" id="puces-nutri"></div><div class="verdict" id="verdict-nutri"></div>';
+}
+function majPanneauNutri(r){
+  var lignes = [
+    ["Énergie", "energie", "kJ", 10, "N"], ["Graisses saturées", "gras", "g", 10, "N"],
+    ["Sucres", "sucres", "g", 15, "N"], ["Sel", "sel", "g", 20, "N"],
+    ["Protéines", "proteines", "g", 7, "P"], ["Fibres", "fibres", "g", 5, "P"],
+    ["Fruits, légumes, légumineuses, noix", "fruits", "%", 5, "P"]
+  ];
+  var html = "";
+  lignes.forEach(function(l){
+    var pts = r.points[l[1]], couleur = l[4] === "N" ? "#E8704F" : "#2E9E6B";
+    var barre = '<div class="barre"><i style="width:' + (100 * pts / l[3]) + '%;background:' + couleur + '"></i></div>';
+    var note = (l[1] === "proteines" && !r.proteinesComptees) ? ' <span class="non">(non compté)</span>' : "";
+    html += "<tr><td>" + l[0] + (l[4] === "N" ? ' <small style="color:#C4452E">à limiter</small>' : ' <small style="color:#2E9E6B">favorable</small>') +
+            "</td><td class='num'>" + nombre(etat.valeurs[l[1]]) + " " + l[2] + "</td><td>" + barre + "</td><td class='num'><b>" + pts +
+            "</b>" + note + "</td><td class='num'>" + l[3] + "</td></tr>";
+  });
+  $("corps-nutri").innerHTML = html;
+  $("puces-nutri").innerHTML =
+    '<div class="puce">N (à limiter)<b style="color:#C4452E">' + r.N + '</b></div>' +
+    '<div class="puce">P (favorable)<b style="color:#2E9E6B">' + r.P + '</b></div>' +
+    '<div class="puce">Score N − P<b>' + r.score + '</b></div>';
+  var regle = r.N >= 11 && etat.valeurs.fruits <= 80
+    ? "Comme N ≥ 11 et que les fruits/légumes ne dépassent pas 80 %, les points de protéines ne sont pas comptés."
+    : "Les points de protéines sont comptés.";
+  $("verdict-nutri").innerHTML = "<b>" + r.N + " − " + r.P + " = " + r.score + "</b> → lettre <b>" + r.lettre + "</b>. " + regle +
+    " <br><small>A : score ≤ 0 · B : 1 à 2 · C : 3 à 10 · D : 11 à 18 · E : 19 et plus</small>";
+}
+
+// ----- Onglets MR-Sort (7 critères, 3 critères, SuperNutri-Score) -----
+function construirePanneauMR(id){
+  var mod = etat.params[id];
+  var entetes = '<th>Critère</th><th class="num">Poids (%)</th><th class="num">b5 (A\'/B\')</th><th class="num">b4 (B\'/C\')</th><th class="num">b3 (C\'/D\')</th><th class="num">b2 (D\'/E\')</th>';
+  var lignes = "";
+  mod.criteres.forEach(function(c){
+    lignes += "<tr><td>" + c.nom + ' <small style="color:#5F7285">' + c.unite + (c.sens === "min" ? " · à minimiser" : " · à maximiser") + "</small></td>" +
+      '<td class="num"><input type="number" step="1" min="0" data-m="' + id + '" data-type="poids" data-c="' + c.code + '"></td>';
+    [3,2,1,0].forEach(function(i){
+      lignes += '<td class="num"><input type="number" step="any" data-m="' + id + '" data-type="profil" data-i="' + i + '" data-c="' + c.code + '"></td>';
+    });
+    lignes += "</tr>";
+  });
+  var texteIntro = id === "super"
+    ? "Notre propre modèle. Un produit franchit un profil s'il est au moins aussi bon que lui sur des critères qui pèsent <b>au moins λ %</b> du total."
+    : "Un produit franchit un profil s'il est au moins aussi bon que lui sur des critères qui pèsent <b>au moins λ %</b> du total. " +
+      "On teste b5, puis b4, b3 et b2 : le premier profil franchi donne la classe.";
+  var raisons = "";
+  if (id === "super"){
+    raisons = '<details><summary>Pourquoi ces poids et ces profils ?</summary>';
+    Object.keys(DONNEES.raisons).forEach(function(k){ raisons += "<p><b>" + k + " :</b> " + DONNEES.raisons[k] + "</p>"; });
+    raisons += "</details>";
+  }
+  $("panneau-" + id).innerHTML =
+    '<p class="intro">' + texteIntro + ' Vous pouvez <b>modifier les poids, les profils et λ</b> : les résultats se recalculent aussitôt.</p>' +
+    '<div class="barre-outils"><label class="lambda">λ (seuil) = <input type="number" step="any" min="50" max="100" id="lam-' + id + '"> %</label>' +
+    '<span class="somme" id="somme-' + id + '"></span><button class="reinit" data-m="' + id + '">Remettre les valeurs du projet</button></div>' +
+    '<div class="defilant"><table><thead><tr>' + entetes + '</tr></thead><tbody>' + lignes + '</tbody></table></div>' +
+    '<h3 style="margin:22px 0 8px;font-size:15px">Le calcul pour votre aliment</h3>' +
+    '<div class="defilant"><table id="calc-' + id + '"></table></div><div class="verdict" id="verdict-' + id + '"></div>' + raisons;
+  remplirParametres(id);
+  $("panneau-" + id).querySelectorAll("input[data-m]").forEach(function(inp){
+    inp.addEventListener("input", function(){ lireParametres(id); calculer(); });
+  });
+  $("lam-" + id).addEventListener("input", function(){ lireParametres(id); calculer(); });
+  $("panneau-" + id).querySelector(".reinit").addEventListener("click", function(){
+    etat.params[id] = JSON.parse(JSON.stringify(DONNEES.modeles[id])); remplirParametres(id); calculer();
+  });
+}
+function remplirParametres(id){
+  var mod = etat.params[id];
+  $("lam-" + id).value = mod.lam;
+  $("panneau-" + id).querySelectorAll("input[data-m]").forEach(function(inp){
+    if (inp.dataset.type === "poids") inp.value = mod.poids[inp.dataset.c];
+    else inp.value = mod.profils[inp.dataset.i][inp.dataset.c];
+  });
+}
+function lireParametres(id){
+  var mod = etat.params[id];
+  var l = parseFloat($("lam-" + id).value); mod.lam = isNaN(l) ? 0 : l;
+  $("panneau-" + id).querySelectorAll("input[data-m]").forEach(function(inp){
+    var x = parseFloat(inp.value); if (isNaN(x)) x = 0;
+    if (inp.dataset.type === "poids") mod.poids[inp.dataset.c] = x;
+    else mod.profils[inp.dataset.i][inp.dataset.c] = x;
+  });
+}
+function majPanneauMR(id){
+  var mod = etat.params[id];
+  var valeurs = valeursDuModele(id, etat.valeurs);
+  // somme des poids
+  var somme = 0; mod.criteres.forEach(function(c){ somme += mod.poids[c.code]; });
+  var s = $("somme-" + id);
+  s.innerHTML = "Somme des poids : " + nombre(somme) + " %" + (Math.abs(somme - 100) > 0.001 ? ' <span class="alerte">⚠ elle devrait faire 100</span>' : " ✓");
+  // tableau « ✓ / ✗ »
+  var html = "<thead><tr><th>Critère</th><th class='num'>Votre valeur</th><th class='num'>Poids</th>" +
+             "<th>≥ b5 ?</th><th>≥ b4 ?</th><th>≥ b3 ?</th><th>≥ b2 ?</th></tr></thead><tbody>";
+  mod.criteres.forEach(function(c){
+    html += "<tr><td>" + c.nom + "</td><td class='num'>" + nombre(valeurs[c.code]) + " " + c.unite + "</td><td class='num'>" + nombre(mod.poids[c.code]) + " %</td>";
+    [3,2,1,0].forEach(function(i){
+      var ok = auMoinsAussiBon(valeurs[c.code], mod.profils[i][c.code], c.sens);
+      html += "<td class='" + (ok ? "case-oui" : "case-non") + "'><span class='" + (ok ? "oui" : "non") + "'>" + (ok ? "✓ oui" : "✗ non") + "</span></td>";
+    });
+    html += "</tr>";
+  });
+  html += "<tr><td><b>Somme des poids des ✓</b></td><td></td><td></td>";
+  var franchis = [];
+  [3,2,1,0].forEach(function(i){
+    var total = concordance(valeurs, mod.profils[i], mod);
+    var passe = total >= mod.lam; franchis.push(passe);
+    html += "<td><b class='" + (passe ? "oui" : "non") + "'>" + nombre(total) + " %</b> " + (passe ? "≥" : "<") + " " + nombre(mod.lam) + "</td>";
+  });
+  html += "</tr></tbody>";
+  $("calc-" + id).innerHTML = html;
+  var lettre = affecter(valeurs, mod);
+  var noms = ["b5","b4","b3","b2"], phrase;
+  var premier = franchis.indexOf(true);
+  if (premier === -1) phrase = "Aucun profil n'est franchi : la classe est la plus basse.";
+  else phrase = "Le premier profil franchi est <b>" + noms[premier] + "</b> (on teste d'abord b5, puis b4, b3, b2).";
+  $("verdict-" + id).innerHTML = phrase + " → classe <b>" + lettre + "'</b>.";
+  return lettre;
+}
+
+// ----- Le calcul général : appelé à chaque changement -----
+function calculer(){
+  var r = calculerNutriscore(etat.valeurs);
+  afficherCarte("nutri", r.lettre, "Score <b>" + r.score + "</b> (N " + r.N + " − P " + r.P + ")");
+  majPanneauNutri(r);
+  ["m7","m3","super"].forEach(function(id){
+    var lettre = majPanneauMR(id);
+    var detail = "Classe <b>" + lettre + "'</b> · λ = " + nombre(etat.params[id].lam) + " %";
+    afficherCarte(id, lettre, detail);
+  });
+}
+
+// ----- Démarrage -----
+construireCartes();
+construireZoneAliment();
+construireOnglets();
+construirePanneauNutri();
+["m7","m3","super"].forEach(construirePanneauMR);
+$("nb-produits").textContent = DONNEES.produits.length;
+$("choix-produit").value = 0;
+chargerProduit(DONNEES.produits[0]);
+</script>
+</body>
+</html>
